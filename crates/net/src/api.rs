@@ -431,11 +431,21 @@ impl Client {
         if let Some(t) = fresh() {
             return Ok(t);
         }
+        // Tokens saved by this morning's launch: skip downloading Instagram's home page HTML before
+        // the first request. If they went stale in the meantime, `call_inner` refreshes and retries.
+        if let Some(t) = load_tokens_cache(&self.net) {
+            eprintln!("[perf] tokens restored from cache (age {:.1} min) at {:.2}s", t.age_minutes(), crate::since_start());
+            self.doc_ids.ensure(&t.revision(), t.page());
+            *self.tokens.lock().unwrap() = Some(t.clone());
+            return Ok(t);
+        }
         self.refresh_tokens()
     }
 
     fn refresh_tokens(&self) -> Result<Tokens, String> {
+        let t0 = std::time::Instant::now();
         let r = recv(self.net.request(Method::Get, "/", None, &[("accept", "text/html")]))?;
+        eprintln!("[perf] home page {} KB in {:.0} ms (at {:.2}s)", r.body.len() / 1024, t0.elapsed().as_secs_f64() * 1000.0, crate::since_start());
         let t = Tokens::parse(&r.body).ok_or_else(|| {
             if (200..300).contains(&r.status) {
                 crate::health::signed_out();
@@ -443,6 +453,7 @@ impl Client {
             format!("На главной странице нет токенов сессии (HTTP {}); похоже, ты вышел из аккаунта?", r.status)
         })?;
         *self.tokens.lock().unwrap() = Some(t.clone());
+        save_tokens_cache(&self.net, &t);
         // Instagram's deploys rotate doc ids; refresh them (cached per build) in the background.
         self.doc_ids.ensure(&t.revision(), t.page());
         Ok(t)
@@ -482,8 +493,16 @@ impl Client {
     }
 
     fn call_inner(&self, op: Op, variables: &Value) -> Result<Value, String> {
-        match self.call_once(op, variables, &self.tokens()?) {
+        let t = self.tokens()?;
+        let cached = t.from_cache;
+        match self.call_once(op, variables, &t) {
             Err(e) if e.starts_with("auth:") => self.call_once(op, variables, &self.refresh_tokens()?),
+            // Tokens restored from a previous launch can go stale between runs: refresh once and
+            // retry, like the auth path. Not for rate limits or a dead connection (a refresh can't help).
+            Err(e) if cached && !e.contains("Rate limit") && !e.contains("HTTP 0") => match self.refresh_tokens() {
+                Ok(t) => self.call_once(op, variables, &t),
+                Err(_) => Err(e),
+            },
             // Instagram just shipped a build and its new variables are still being resolved:
             // wait for that, then try once more.
             Err(e) if e.contains("missing_required_variable_value") && self.doc_ids.wait_ready(std::time::Duration::from_secs(30)) => self.call_once(op, variables, &self.tokens()?),
@@ -545,7 +564,9 @@ impl Client {
             ("x-ig-app-id", IG_APP_ID),
             ("x-ig-d", "www"),
         ];
+        let t0 = std::time::Instant::now();
         let r = recv(self.net.request(Method::Post, path, Some(body), &headers))?;
+        eprintln!("[perf] {} {} KB in {:.0} ms (at {:.2}s)", name, r.body.len() / 1024, t0.elapsed().as_secs_f64() * 1000.0, crate::since_start());
         // Some endpoints prefix JSON with an anti-hijacking guard.
         let text = r.body.trim_start_matches("for (;;);");
         let v: Value = serde_json::from_str(text).map_err(|_| format!("{name}: HTTP {} — ответ не в формате JSON (размер: {} Б)", r.status, r.body.len()))?;
@@ -1408,6 +1429,27 @@ fn recv(rx: std::sync::mpsc::Receiver<Result<crate::Response, String>>) -> Resul
         crate::health::note(r.status, &r.body);
     }
     r
+}
+
+/// Save this launch's tokens (and the home page they came from) next to the account's WebView2
+/// profile: the next launch skips the home-page download before its first API call.
+fn save_tokens_cache(net: &Net, t: &Tokens) {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let path = net.tokens_cache_file();
+    let tmp = path.with_extension("json.tmp");
+    if std::fs::write(&tmp, t.to_cache_json(now)).is_ok() {
+        let _ = std::fs::rename(&tmp, path);
+    }
+}
+
+/// Tokens cached by an earlier launch today; `TAQUERIA_NO_TOKEN_CACHE=1` turns the cache off.
+fn load_tokens_cache(net: &Net) -> Option<Tokens> {
+    if std::env::var_os("TAQUERIA_NO_TOKEN_CACHE").is_some() {
+        return None;
+    }
+    let text = std::fs::read_to_string(net.tokens_cache_file()).ok()?;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    Tokens::from_cache_json(&text, now)
 }
 
 fn edges(conn: &Value) -> impl Iterator<Item = &Value> {

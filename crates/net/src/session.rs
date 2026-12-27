@@ -25,6 +25,10 @@ pub struct Tokens {
     /// The home page HTML, kept for feature-gate lookups (`gkx` / `justknobx`) that queries need.
     page: std::sync::Arc<str>,
     pub fetched: Instant,
+    /// How old the page already was when it was restored from disk (0 when fetched this run).
+    age: Duration,
+    /// Restored from the previous launch's cache, not fetched: a failed call may refresh once.
+    pub from_cache: bool,
 }
 
 impl std::fmt::Debug for Tokens {
@@ -56,6 +60,8 @@ impl Tokens {
             user_pk: viewer.and_then(|v| after(v, r#""id":""#)),
             page: html.into(),
             fetched: Instant::now(),
+            age: Duration::ZERO,
+            from_cache: false,
         })
         .filter(|t| !t.fb_dtsg.is_empty() && !t.lsd.is_empty() && t.actor_id != "0")
     }
@@ -99,7 +105,55 @@ impl Tokens {
     }
 
     pub fn stale(&self) -> bool {
-        self.fetched.elapsed() > REFRESH_AFTER
+        self.age + self.fetched.elapsed() > REFRESH_AFTER
+    }
+
+    /// How old the home page is (for the `[perf]` log).
+    pub fn age_minutes(&self) -> f64 {
+        (self.age + self.fetched.elapsed()).as_secs_f64() / 60.0
+    }
+
+    /// Tokens plus the home page they came from, as JSON for the next launch's cache. Stored inside
+    /// the account's own WebView2 profile folder (next to the session cookies).
+    pub fn to_cache_json(&self, now_unix: u64) -> String {
+        serde_json::json!({
+            "fetched_unix": now_unix.saturating_sub(self.age.as_secs()),
+            "fb_dtsg": self.fb_dtsg.clone(),
+            "lsd": self.lsd.clone(),
+            "actor_id": self.actor_id.clone(),
+            "device_id": self.device_id.clone(),
+            "analytics_device_id": self.analytics_device_id.clone(),
+            "username": self.username.clone(),
+            "avatar_url": self.avatar_url.clone(),
+            "user_pk": self.user_pk.clone(),
+            "page": self.page.as_ref(),
+        })
+        .to_string()
+    }
+
+    /// The cached tokens, unless the page is older than `REFRESH_AFTER`.
+    pub fn from_cache_json(text: &str, now_unix: u64) -> Option<Tokens> {
+        let v: serde_json::Value = serde_json::from_str(text).ok()?;
+        let age = now_unix.saturating_sub(v["fetched_unix"].as_u64()?);
+        if age > REFRESH_AFTER.as_secs() {
+            return None;
+        }
+        let s = |k: &str| v[k].as_str().map(str::to_owned);
+        let t = Tokens {
+            fb_dtsg: s("fb_dtsg")?,
+            lsd: s("lsd")?,
+            actor_id: s("actor_id")?,
+            device_id: s("device_id"),
+            analytics_device_id: s("analytics_device_id"),
+            username: s("username"),
+            avatar_url: s("avatar_url"),
+            user_pk: s("user_pk"),
+            page: v["page"].as_str()?.into(),
+            fetched: Instant::now(),
+            age: Duration::from_secs(age),
+            from_cache: true,
+        };
+        (!t.fb_dtsg.is_empty() && !t.lsd.is_empty() && t.actor_id != "0").then_some(t)
     }
 
     /// `jazoest`: "2" followed by the sum of fb_dtsg's character codes (`DTSGUtils.getNumericValue`).
@@ -209,6 +263,24 @@ mod tests {
     fn logged_out_page_has_no_tokens() {
         assert!(Tokens::parse(&PAGE.replace("1784", "0")).is_none());
         assert!(Tokens::parse("<html></html>").is_none());
+    }
+
+    #[test]
+    fn cache_round_trip_and_age() {
+        let t = Tokens::parse(PAGE).expect("tokens");
+        let now = 1_800_000_000u64;
+        let json = t.to_cache_json(now);
+        let back = Tokens::from_cache_json(&json, now + 60).expect("cached tokens");
+        assert_eq!((back.fb_dtsg.as_str(), back.lsd.as_str(), back.actor_id.as_str()), ("AB:12", "l5d", "1784"));
+        assert_eq!(back.user_pk.as_deref(), Some("42"));
+        assert!(back.from_cache && !back.stale());
+        assert!(back.gate("784") && !back.gate("17816"));
+        assert!(back.preloaded("FeedQ").is_none());
+        // Older than REFRESH_AFTER: ignored and fetched again.
+        assert!(Tokens::from_cache_json(&json, now + REFRESH_AFTER.as_secs() + 1).is_none());
+        // Garbage or partial files are ignored, not a panic.
+        assert!(Tokens::from_cache_json("{}", now).is_none());
+        assert!(Tokens::from_cache_json("not json", now).is_none());
     }
 
     #[test]

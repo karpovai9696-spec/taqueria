@@ -1,7 +1,16 @@
 //! The WebView2 thread: an STA with its own message loop, one hidden window, one webview.
 //! Every COM call happens here; the app only sends `Command`s and gets replies over channels.
 
-use std::{cell::RefCell, collections::HashMap, path::PathBuf, result::Result, sync::mpsc::{Receiver, Sender}};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    path::PathBuf,
+    result::Result,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{Receiver, Sender},
+    },
+};
 
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::{
@@ -25,6 +34,15 @@ const CALL_JS: &str = include_str!("call.js");
 fn probe_on() -> bool {
     std::env::var("LUMEN_CALL_PROBE").is_ok_and(|v| v == "1")
 }
+
+/// `TAQUERIA_RT_EAGER=1`: boot the realtime inbox page as soon as the bridge is ready (the old
+/// behaviour; kept for A/B timing). Default: wait until the app says the first screen is up.
+fn eager_realtime() -> bool {
+    std::env::var_os("TAQUERIA_RT_EAGER").is_some()
+}
+
+/// A deferred realtime start's fallback timer fired (set on a helper thread, then `wake`).
+static RT_FALLBACK: AtomicBool = AtomicBool::new(false);
 
 /// Adds the probe script to `wv` (no-op unless probing).
 unsafe fn add_probe(wv: &ICoreWebView2) {
@@ -65,6 +83,8 @@ struct Host {
     ready: bool,
     navigating: bool,
     logging_in: bool,
+    /// The session is there, but the realtime page waits for `Command::RealtimeStart` (or the fallback).
+    realtime_pending: bool,
     next_id: u64,
     pending: HashMap<u64, Reply>,
     /// Requests that arrived before the idle page was ready.
@@ -92,6 +112,7 @@ pub(crate) fn run(profile_dir: PathBuf, rx: Receiver<Command>, id_tx: Sender<u32
     };
     HOST.with(|h| *h.borrow_mut() = Some(Host { on_event, ..host }));
     navigate_idle();
+    eprintln!("[perf] webview2 created at {:.2}s", crate::since_start());
 
     let mut msg = MSG::default();
     loop {
@@ -99,6 +120,14 @@ pub(crate) fn run(profile_dir: PathBuf, rx: Receiver<Command>, id_tx: Sender<u32
             if !handle(cmd) {
                 return;
             }
+        }
+        if RT_FALLBACK.swap(false, Ordering::SeqCst) {
+            with_host(|h| {
+                if h.realtime_pending {
+                    h.realtime_pending = false;
+                    start_realtime(h);
+                }
+            });
         }
         unsafe {
             if GetMessageW(&mut msg, None, 0, 0).0 <= 0 {
@@ -227,6 +256,7 @@ fn create(profile_dir: &std::path::Path) -> Result<Host, String> {
             ready: false,
             navigating: false,
             logging_in: false,
+            realtime_pending: false,
             next_id: 1,
             pending: HashMap::new(),
             queued: Vec::new(),
@@ -315,6 +345,12 @@ fn handle(cmd: Command) -> bool {
             }
         }
         Command::ShowLogin => show_login(h),
+        Command::RealtimeStart => {
+            if h.ready && !h.logging_in {
+                h.realtime_pending = false;
+                start_realtime(h);
+            }
+        }
         Command::CallOpen { url, start } => open_call(h, url, start),
         Command::CallCmd(cmd) => {
             if let Some((c, _)) = &h.call {
@@ -408,11 +444,28 @@ fn on_message(json: &str) {
         Some("ready") if !h.logging_in => {
             h.ready = true;
             slim(h, true);
+            eprintln!("[perf] bridge ready at {:.2}s (session: {})", crate::since_start(), user.is_some());
             for (id, script) in std::mem::take(&mut h.queued) {
                 exec(h, id, &script);
             }
             if user.is_some() {
-                start_realtime(h);
+                // The realtime page is Instagram's full web app: booting it next to the first feed
+                // steals bandwidth and CPU. Wait until the first screen is up (`kick_realtime`), with
+                // a fallback timer so new-message notifications still come if nothing pokes us.
+                if eager_realtime() {
+                    start_realtime(h);
+                } else {
+                    h.realtime_pending = true;
+                    let tid = unsafe { GetCurrentThreadId() };
+                    std::thread::Builder::new()
+                        .name("rt-fallback".into())
+                        .spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_secs(15));
+                            RT_FALLBACK.store(true, Ordering::SeqCst);
+                            wake(tid);
+                        })
+                        .ok();
+                }
             }
             (h.on_event)(Event::Ready { user_id: user });
         }
@@ -593,6 +646,7 @@ fn start_realtime(h: &mut Host) {
     if std::mem::replace(&mut h.realtime_started, true) {
         return;
     }
+    eprintln!("[perf] realtime webview start at {:.2}s", crate::since_start());
     let hwnd = match unsafe { create_window() } {
         Ok(w) => w,
         Err(e) => return eprintln!("[net] realtime window: {e}"),
@@ -699,7 +753,7 @@ unsafe fn setup_realtime(c: &ICoreWebView2Controller, env: &ICoreWebView2Environ
                             with_host(|h| (h.on_event)(Event::Presence(people)));
                         }
                         Some("rt-open") => {
-                            eprintln!("[net] realtime socket open");
+                            eprintln!("[net] realtime socket open at {:.2}s", crate::since_start());
                             crate::watch::set_socket(true);
                         }
                         Some("rt-closed") => {

@@ -491,6 +491,10 @@ impl DataSource for InstagramDataSource {
         let _ = self.client.ping();
     }
 
+    fn warm_realtime(&self) {
+        net::kick_realtime_now();
+    }
+
     fn log_in(&self) {
         self.client.net().show_login();
     }
@@ -600,10 +604,12 @@ impl DataSource for InstagramDataSource {
 
     fn suggested(&self, count: u32) -> Vec<Suggestion> {
         self.me();
+        let t0 = std::time::Instant::now();
         let rows = self.client.suggested(count).unwrap_or_else(|e| {
             eprintln!("[live] suggested: {e}");
             Vec::new()
         });
+        eprintln!("[perf] suggested: {} in {:.0} ms (at {:.2}s)", rows.len(), t0.elapsed().as_secs_f64() * 1000.0, net::since_start());
         let mut reg = self.reg.lock().unwrap();
         rows.iter()
             .map(|s| Suggestion {
@@ -669,6 +675,7 @@ impl DataSource for InstagramDataSource {
 
     fn feed(&self) -> Vec<Post> {
         self.me();
+        let t0 = std::time::Instant::now();
         // One page up front so the first posts show as soon as it lands; the feed's paging row
         // asks `feed_more` for the next page from the stored cursor as you scroll.
         {
@@ -677,10 +684,12 @@ impl DataSource for InstagramDataSource {
             reg.feed_recs = None;
             reg.feed_seen.clear();
         }
-        self.feed_page(None).unwrap_or_else(|e| {
+        let posts = self.feed_page(None).unwrap_or_else(|e| {
             eprintln!("[live] feed: {e}");
             Vec::new()
-        })
+        });
+        eprintln!("[perf] feed: {} posts in {:.0} ms (at {:.2}s)", posts.len(), t0.elapsed().as_secs_f64() * 1000.0, net::since_start());
+        posts
     }
 
     fn cached_threads(&self) -> Vec<Thread> {
@@ -1183,6 +1192,7 @@ impl DataSource for InstagramDataSource {
     fn stories(&self) -> Vec<Story> {
         // Runs alongside feed(): make sure "you" is named before the tray registers your own reel.
         self.me();
+        let t0 = std::time::Instant::now();
         let tray = match self.client.story_tray() {
             Ok(t) => t,
             Err(e) => {
@@ -1190,6 +1200,7 @@ impl DataSource for InstagramDataSource {
                 return Vec::new();
             }
         };
+        let tray_at = t0.elapsed();
         // One request per person, in parallel (the bridge runs them concurrently in the page).
         let frames: HashMap<String, Vec<api::Post>> = std::thread::scope(|sc| {
             let jobs: Vec<_> = tray.iter().map(|r| (r.id.clone(), sc.spawn(|| self.client.story_reel(&r.id)))).collect();
@@ -1204,6 +1215,14 @@ impl DataSource for InstagramDataSource {
                 })
                 .collect()
         });
+        eprintln!(
+            "[perf] stories: tray {} in {:.0} ms, {} reels in {:.0} ms (at {:.2}s)",
+            tray.len(),
+            tray_at.as_secs_f64() * 1000.0,
+            frames.len(),
+            (t0.elapsed() - tray_at).as_secs_f64() * 1000.0,
+            net::since_start()
+        );
         let mut reg = self.reg.lock().unwrap();
         tray.iter()
             .map(|r| {

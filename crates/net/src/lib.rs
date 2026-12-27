@@ -29,7 +29,10 @@ pub mod watch;
 
 use std::{
     path::PathBuf,
-    sync::mpsc::{self, Receiver, Sender},
+    sync::{
+        Arc,
+        mpsc::{self, Receiver, Sender},
+    },
 };
 
 pub use host::BRIDGE_JS;
@@ -150,6 +153,8 @@ fn base64_round_trip() {
 pub(crate) enum Command {
     Request { method: Method, path: String, body: Option<String>, headers: Vec<(String, String)>, reply: Sender<Result<Response, String>> },
     ShowLogin,
+    /// Start the hidden realtime inbox page (deferred at startup so it doesn't compete with the feed).
+    RealtimeStart,
     /// Probe only: show the window on `url` (the bridge page is gone until restart).
     DebugOpen(String),
     /// Open Instagram's call page (hidden, lean) on `url`; `start`: press its Start/Join button.
@@ -171,19 +176,56 @@ pub(crate) enum Command {
 pub struct Net {
     tx: Sender<Command>,
     thread_id: u32,
+    /// Per-account cache next to the WebView2 profile: session tokens + home page, reused across
+    /// launches so the first feed doesn't have to download Instagram's home page HTML again.
+    tokens_file: Arc<PathBuf>,
+}
+
+/// Process start, for `[perf]` timings: `main` sets it first thing; `Net::start` is the fallback.
+pub static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// Seconds since `STARTED` (0 if nothing set it yet).
+pub fn since_start() -> f64 {
+    STARTED.get().map_or(0.0, |t| t.elapsed().as_secs_f64())
+}
+
+/// The running `Net`'s command channel, so any module can ask for the realtime page once the first
+/// screen is up (`kick_realtime_now`).
+static CURRENT: std::sync::OnceLock<(Sender<Command>, u32)> = std::sync::OnceLock::new();
+
+/// Start the hidden realtime page now (it was deferred on session start).
+pub fn kick_realtime_now() {
+    if let Some((tx, thread_id)) = CURRENT.get() {
+        if tx.send(Command::RealtimeStart).is_ok() {
+            host::wake(*thread_id);
+        }
+    }
 }
 
 impl Net {
     /// Start WebView2 on its own thread with a persistent profile in `profile_dir`.
     pub fn start(profile_dir: PathBuf, on_event: impl Fn(Event) + Send + 'static) -> Net {
+        let _ = STARTED.get_or_init(std::time::Instant::now);
         let (tx, rx) = mpsc::channel();
         let (id_tx, id_rx) = mpsc::channel();
+        let tokens_file = Arc::new(profile_dir.join("taqueria-tokens.json"));
         std::thread::Builder::new()
             .name("webview2".into())
             .spawn(move || host::run(profile_dir, rx, id_tx, Box::new(on_event)))
             .expect("spawn webview2 thread");
         let thread_id = id_rx.recv().expect("webview2 thread id");
-        Net { tx, thread_id }
+        let _ = CURRENT.set((tx.clone(), thread_id));
+        Net { tx, thread_id, tokens_file }
+    }
+
+    /// Where this account's session-token cache lives (inside its WebView2 profile folder).
+    pub fn tokens_cache_file(&self) -> &std::path::Path {
+        &self.tokens_file
+    }
+
+    /// Start the realtime inbox page now instead of waiting for the fallback timer.
+    pub fn kick_realtime(&self) {
+        self.send(Command::RealtimeStart);
     }
 
     /// Default profile folder: `%LOCALAPPDATA%\Lumen\WebView2`.

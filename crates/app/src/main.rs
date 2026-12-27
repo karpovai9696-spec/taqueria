@@ -301,6 +301,8 @@ fn watch_system(cx: &mut App) {
 
 fn main() {
     let started = std::time::Instant::now();
+    // `[perf]` logs are relative to this instant.
+    let _ = net::STARTED.set(started);
     // One taqueria at a time: a second launch brings the running one back (from the tray too).
     // `--account` launches come from switching accounts, while the old process is still quitting.
     let args: Vec<String> = std::env::args().collect();

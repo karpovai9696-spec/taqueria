@@ -185,30 +185,50 @@ impl FeedView {
 
     pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
         let data = cx.global::<Data>().0.clone();
-        // Posts, stories and suggestions load side by side and each shows as it lands, so the first
-        // posts don't wait for every story reel (one request per person in live mode).
+        // The feed goes first. Stories (a tray request plus one request per person in live mode) and
+        // "Suggested for you" follow once the first posts and their images have the link to themselves:
+        // on a high-latency VPN firing all of it at once only makes the feed wait.
+        // `TAQUERIA_NO_STORY_DEFER=1` restores the old all-at-once start (for timing A/B).
+        let defer = std::env::var_os("TAQUERIA_NO_STORY_DEFER").is_none();
+        let eager_rt = std::env::var_os("TAQUERIA_RT_EAGER").is_some();
         let load = cx.spawn(async move |this, cx| {
             let posts = cx.background_spawn({
                 let data = data.clone();
                 async move { data.feed() }
             });
+            let posts = posts.await;
+            let shown = this
+                .update(cx, |v, cx| {
+                    crate::classic::data::refresh_users(cx);
+                    // Tray, posts, then the loading row for the next page.
+                    v.list.reset(posts.len() + 2);
+                    v.measured.set(0);
+                    v.posts = posts;
+                    v.loaded = true;
+                    v.appear.animate_to(1.0);
+                    eprintln!("[perf] first posts on screen at {:.2}s ({} posts)", net::since_start(), v.posts.len());
+                    cx.notify();
+                })
+                .is_ok();
+            // The hidden realtime inbox page is Instagram's whole web app: give the feed's first images
+            // a head start, then boot it. The net layer's fallback timer covers screens that never ask.
+            if shown && !eager_rt {
+                let warm = data.clone();
+                cx.spawn(async move |_, cx| {
+                    cx.background_executor().timer(std::time::Duration::from_millis(2500)).await;
+                    eprintln!("[perf] warming realtime at {:.2}s", net::since_start());
+                    warm.warm_realtime();
+                })
+                .detach();
+            }
+            if defer {
+                cx.background_executor().timer(std::time::Duration::from_millis(1500)).await;
+            }
             let stories = cx.background_spawn({
                 let data = data.clone();
                 async move { data.stories() }
             });
             let suggested = cx.background_spawn(async move { data.suggested(5) });
-            let posts = posts.await;
-            this.update(cx, |v, cx| {
-                crate::classic::data::refresh_users(cx);
-                // Tray, posts, then the loading row for the next page.
-                v.list.reset(posts.len() + 2);
-                v.measured.set(0);
-                v.posts = posts;
-                v.loaded = true;
-                v.appear.animate_to(1.0);
-                cx.notify();
-            })
-            .ok();
             let stories = stories.await;
             this.update(cx, |v, cx| {
                 crate::classic::data::refresh_users(cx);

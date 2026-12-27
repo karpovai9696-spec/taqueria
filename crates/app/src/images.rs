@@ -283,6 +283,7 @@ fn trim_disk() {
 
 /// Decode and cover-crop a CDN photo to exactly `w × h`; neutral grey on failure.
 fn remote(url: &str, w: u32, h: u32) -> Vec<u8> {
+    let t0 = Instant::now();
     let decoded = fetch(url).and_then(|bytes| {
         let img = image::load_from_memory(&bytes).ok();
         if img.is_none() {
@@ -290,6 +291,7 @@ fn remote(url: &str, w: u32, h: u32) -> Vec<u8> {
         }
         img
     });
+    eprintln!("[perf] image {}x{} ready in {:.0} ms (at {:.2}s)", w, h, t0.elapsed().as_secs_f64() * 1000.0, net::since_start());
     match decoded {
         Some(img) => fit(img, w, h).into_raw(),
         None => [38u8, 38, 38, 255].repeat((w * h) as usize),

@@ -2,7 +2,10 @@
 //! signed and public, so no cookies are sent; only Instagram's image hosts are allowed. Also
 //! taqueria's own update checks and downloads, from GitHub only.
 
-use std::sync::OnceLock;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
+};
 
 use windows::{
     Win32::Networking::WinHttp::*,
@@ -42,6 +45,47 @@ impl Drop for Handle {
         }
     }
 }
+// WinHTTP handles are thread-safe; one connect handle per host is shared by the image workers.
+unsafe impl Send for Handle {}
+unsafe impl Sync for Handle {}
+
+/// `TAQUERIA_CDN_NO_POOL=1`: a fresh connection per image (the old behaviour; kept for A/B timing).
+fn pool_on() -> bool {
+    std::env::var_os("TAQUERIA_CDN_NO_POOL").is_none()
+}
+
+/// One WinHTTP connect handle per CDN host, kept for the life of the process: the connection cache
+/// on it reuses TLS connections between images instead of a handshake per photo.
+fn connections() -> &'static Mutex<HashMap<String, Arc<Handle>>> {
+    static CONNS: OnceLock<Mutex<HashMap<String, Arc<Handle>>>> = OnceLock::new();
+    CONNS.get_or_init(Default::default)
+}
+
+fn connect(host: &str) -> Result<Arc<Handle>, String> {
+    let s = session()?;
+    if !pool_on() {
+        let h = Handle(unsafe { WinHttpConnect(s.0, &HSTRING::from(host), 443, 0) });
+        if h.0.is_null() {
+            return Err(format!("Не удалось подключиться к {host}"));
+        }
+        return Ok(Arc::new(h));
+    }
+    let mut map = connections().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(h) = map.get(host) {
+        return Ok(h.clone());
+    }
+    let h = Handle(unsafe { WinHttpConnect(s.0, &HSTRING::from(host), 443, 0) });
+    if h.0.is_null() {
+        return Err(format!("Не удалось подключиться к {host}"));
+    }
+    let h = Arc::new(h);
+    map.insert(host.to_owned(), h.clone());
+    Ok(h)
+}
+
+fn forget(host: &str) {
+    connections().lock().unwrap_or_else(|e| e.into_inner()).remove(host);
+}
 
 /// Blocking GET of an allowed CDN URL. Call from a worker thread.
 pub fn get(url: &str) -> Result<Vec<u8>, String> {
@@ -62,12 +106,22 @@ pub fn get_github(url: &str, max: usize) -> Result<Vec<u8>, String> {
 }
 
 fn fetch(host: &str, path: &str, accept: &str, max: usize) -> Result<Vec<u8>, String> {
-    let s = session()?;
-    unsafe {
-        let conn = Handle(WinHttpConnect(s.0, &HSTRING::from(host), 443, 0));
-        if conn.0.is_null() {
-            return Err(format!("Не удалось подключиться к {host}"));
+    let pooled = pool_on();
+    match fetch_once(host, path, accept, max) {
+        Ok(v) => Ok(v),
+        // A pooled connection may have been closed while idle: drop it and retry once on a fresh one.
+        Err(e) if pooled => {
+            forget(host);
+            fetch_once(host, path, accept, max).map_err(|_| e)
         }
+        Err(e) => Err(e),
+    }
+}
+
+fn fetch_once(host: &str, path: &str, accept: &str, max: usize) -> Result<Vec<u8>, String> {
+    let conn = connect(host)?;
+    let t0 = std::time::Instant::now();
+    unsafe {
         let object = HSTRING::from(format!("/{path}"));
         let req = Handle(WinHttpOpenRequest(conn.0, w!("GET"), &object, PCWSTR::null(), PCWSTR::null(), std::ptr::null(), WINHTTP_FLAG_SECURE));
         if req.0.is_null() {
@@ -89,6 +143,7 @@ fn fetch(host: &str, path: &str, accept: &str, max: usize) -> Result<Vec<u8>, St
             let mut read = 0u32;
             WinHttpReadData(req.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut read).map_err(|e| format!("ошибка чтения ответа: {e}"))?;
             if read == 0 {
+                eprintln!("[perf] cdn {host} {} KB in {:.0} ms (at {:.2}s)", out.len() / 1024, t0.elapsed().as_secs_f64() * 1000.0, crate::since_start());
                 return Ok(out);
             }
             out.extend_from_slice(&buf[..read as usize]);

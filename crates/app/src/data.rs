@@ -30,6 +30,9 @@ pub trait DataSource: Send + Sync + 'static {
         (Vec::new(), None)
     }
     fn feed(&self) -> Vec<Post>;
+    /// The first screen is up: let the hidden realtime page boot now. It's deferred at startup so
+    /// the feed and its images get the connection first.
+    fn warm_realtime(&self) {}
     /// The first inbox page as saved at the last launch.
     fn cached_threads(&self) -> Vec<Thread> {
         Vec::new()
