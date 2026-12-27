@@ -29,8 +29,35 @@
           }
           b = fd;
         }
+        const t0 = performance.now();
         const r = await fetch(path, { method, body: b, headers: h, credentials: "include" });
-        respond(id, r.status, await r.text());
+        const t1 = performance.now();
+        const text = await r.text();
+        const t2 = performance.now();
+        // `[perf]` in the host log: where a request's time went (TTFB vs body vs the postMessage hop).
+        try {
+          const want = path.split("?")[0];
+          const e = performance.getEntriesByType("resource").filter((x) => x.initiatorType === "fetch" && x.name.includes(want)).pop();
+          post({
+            type: "timing",
+            id,
+            ms: Math.round(t1 - t0),
+            body_ms: Math.round(t2 - t1),
+            kb: Math.round(text.length / 1024),
+            len: r.headers.get("content-length") || "",
+            enc: r.headers.get("content-encoding") || "",
+            rt: e
+              ? {
+                  dns: Math.round(e.domainLookupEnd - e.domainLookupStart),
+                  conn: Math.round(e.connectEnd - e.connectStart),
+                  tls: Math.round(e.secureConnectionStart ? e.connectEnd - e.secureConnectionStart : 0),
+                  wait: Math.round(e.responseStart - e.requestStart),
+                  dl: Math.round(e.responseEnd - e.responseStart),
+                }
+              : null,
+          });
+        } catch {}
+        respond(id, r.status, text);
       } catch (e) {
         respond(id, 0, String(e));
       }

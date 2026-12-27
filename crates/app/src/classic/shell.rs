@@ -901,6 +901,11 @@ impl AppView {
         }));
         let data = cx.global::<crate::classic::data::Data>().0.clone();
         self._activity = Some(cx.spawn(async move |this, cx| {
+            // The first poll is 116 KB; at launch nobody is away yet, so let the feed have a head start.
+            // `TAQUERIA_NO_ACTIVITY_DEFER=1` restores the immediate poll (for timing A/B).
+            if std::env::var_os("TAQUERIA_NO_ACTIVITY_DEFER").is_none() {
+                cx.background_executor().timer(std::time::Duration::from_secs(10)).await;
+            }
             let mut seen: Option<std::collections::HashSet<(u64, String, i64)>> = None;
             loop {
                 let d = data.clone();

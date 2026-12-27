@@ -138,6 +138,10 @@ impl Watch {
             .name("dm-watch".into())
             .spawn(move || {
                 let mut focused = false;
+                // The first `Focused(true)` comes from the app starting in the foreground right after its
+                // view queued its own inbox load: take it as the focused cadence, not as a poke, so a
+                // launch doesn't fetch the inbox twice.
+                let mut first_focus = true;
                 let mut socket = SOCKET.load(Ordering::SeqCst);
                 let mut open: Option<String> = None;
                 let (mut last_inbox, mut last_thread) = (None, None);
@@ -162,7 +166,7 @@ impl Watch {
                         Ok(Ctl::Focused(f)) => {
                             // Refocusing counts as a poke.
                             if f && !focused {
-                                next_inbox = Instant::now();
+                                next_inbox = if std::mem::take(&mut first_focus) { Instant::now() + timing.inbox(true, socket) } else { Instant::now() };
                                 next_thread = Instant::now();
                             } else if !f && focused {
                                 next_inbox = Instant::now() + timing.inbox(false, socket);

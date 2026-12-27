@@ -16,7 +16,7 @@ use webview2_com::{Microsoft::Web::WebView2::Win32::*, *};
 use windows::{
     Win32::{
         Foundation::{E_POINTER, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM},
-        System::{Com::*, LibraryLoader::GetModuleHandleW, Threading::GetCurrentThreadId},
+        System::{Com::*, LibraryLoader::GetModuleHandleW, Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ, RegGetValueW}, Threading::GetCurrentThreadId},
         UI::WindowsAndMessaging::*,
     },
     core::{Interface, PCWSTR, PWSTR, w},
@@ -64,6 +64,61 @@ const LOGIN_SIZE: (i32, i32) = (460, 720);
 /// page): it matches "Entire screen" and "Screen 1" by substring.
 /// shortcut: English screen names only, capture natively (Windows.Graphics.Capture) if other languages need it.
 const BROWSER_ARGS: &str = "--js-flags=--lite-mode --disable-gpu --disable-gpu-compositing --in-process-gpu --renderer-process-limit=1 --enable-features=NetworkServiceInProcess2 --disable-features=msEdgeTranslate,IntensiveWakeUpThrottling,BackgroundVideoTrackOptimization,BackgroundVideoPauseOptimization --disable-background-timer-throttling --disable-renderer-backgrounding --autoplay-policy=no-user-gesture-required --auto-select-desktop-capture-source=creen";
+
+/// The system (WinINET) proxy from the registry, if one is switched on: `host:port`, from either
+/// `127.0.0.1:10809` or `https=host:port;http=host:port`. `None` when there's no fixed proxy (direct
+/// or a PAC script).
+fn system_proxy() -> Option<String> {
+    let mut enabled = 0u32;
+    let mut n = 4u32;
+    // SAFETY: `enabled`/`n` outlive the call, `n` is their size.
+    let ok = unsafe { RegGetValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"), w!("ProxyEnable"), RRF_RT_REG_DWORD, None, Some(&mut enabled as *mut u32 as *mut _), Some(&mut n)) }.is_ok();
+    if !ok || enabled == 0 {
+        return None;
+    }
+    let mut buf = [0u16; 512];
+    let mut len = (buf.len() * 2) as u32;
+    // SAFETY: `buf` outlives the call and `len` is its size in bytes.
+    let ok = unsafe { RegGetValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Internet Settings"), w!("ProxyServer"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr() as *mut _), Some(&mut len)) }.is_ok();
+    if !ok {
+        return None;
+    }
+    let raw = String::from_utf16_lossy(&buf[..(len as usize / 2).saturating_sub(1).min(buf.len())]);
+    // "host:port" or per-scheme ("https=…;http=…"); https wins over http, a bare value over nothing.
+    let mut pick: Option<String> = None;
+    for part in raw.split(';') {
+        let p = part.trim();
+        let (val, scheme) = if let Some(v) = p.strip_prefix("https=") { (v, 2) } else if let Some(v) = p.strip_prefix("http=") { (v, 1) } else if !p.contains('=') { (p, 0) } else { continue };
+        let v = val.trim().trim_start_matches("http://").trim_start_matches("https://").trim_end_matches('/').to_owned();
+        if v.is_empty() {
+            continue;
+        }
+        let better = pick.is_none() || scheme == 2;
+        if better {
+            pick = Some(v);
+        }
+        if scheme == 2 {
+            break;
+        }
+    }
+    pick.filter(|v| v.contains(':'))
+}
+
+/// WebView2's browser arguments: the built-in set, plus the system proxy stated explicitly.
+/// Chromium otherwise spends time auto-detecting the proxy on its first fetch before using it; the
+/// explicit value is the same route without that wait. `LUMEN_WEBVIEW2_ARGS` still overrides all.
+fn browser_args() -> String {
+    if let Ok(a) = std::env::var("LUMEN_WEBVIEW2_ARGS") {
+        return a;
+    }
+    if std::env::var_os("TAQUERIA_NO_EXPLICIT_PROXY").is_none() {
+        if let Some(p) = system_proxy() {
+            eprintln!("[net] system proxy {p} passed to WebView2 explicitly");
+            return format!("{BROWSER_ARGS} --proxy-server=http://{p}");
+        }
+    }
+    BROWSER_ARGS.into()
+}
 
 type Reply = Sender<Result<Response, String>>;
 type OnEvent = Box<dyn Fn(Event) + Send>;
@@ -148,7 +203,7 @@ fn create(profile_dir: &std::path::Path) -> Result<Host, String> {
 
     let options = CoreWebView2EnvironmentOptions::default();
     // LUMEN_WEBVIEW2_ARGS overrides the flags, for memory experiments without a rebuild.
-    let args = std::env::var("LUMEN_WEBVIEW2_ARGS").unwrap_or_else(|_| BROWSER_ARGS.into());
+    let args = browser_args();
     unsafe { options.set_additional_browser_arguments(args) };
     let options: ICoreWebView2EnvironmentOptions = options.into();
     let folder = CoTaskMemPWSTR::from(profile_dir.to_string_lossy().as_ref());
@@ -441,6 +496,11 @@ fn on_message(json: &str) {
     let user = msg["user"].as_str().map(str::to_owned);
     with_host(|h| match msg["type"].as_str() {
         Some("probe") => (h.on_event)(Event::Probe(msg["text"].as_str().unwrap_or_default().to_owned())),
+        // From bridge.js: where one request's time went (TTFB, body, resource timings). Diagnostics only.
+        Some("timing") => eprintln!(
+            "[perf] fetch #{} ttfb {} ms, body {} ms, {} KB (wire {}, enc {}), resource {}",
+            msg["id"], msg["ms"], msg["body_ms"], msg["kb"], msg["len"], msg["enc"], msg["rt"]
+        ),
         Some("ready") if !h.logging_in => {
             h.ready = true;
             slim(h, true);
