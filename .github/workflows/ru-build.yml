@@ -1,0 +1,40 @@
+name: ru-build
+
+# Builds the Russian-localized Windows installer and uploads it as an artifact.
+# No release is created, no write permissions are needed.
+on:
+  push:
+    branches: ["ru-localization"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: rust from rust-toolchain.toml
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: build the app (Russian localization)
+        run: cargo build --release -p app
+
+      - name: build the installer
+        run: cargo build --release -p setup
+
+      - name: sha256
+        run: sha256sum target/release/taqueria-setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taqueria-setup-ru
+          path: target/release/taqueria-setup.exe
+          if-no-files-found: error

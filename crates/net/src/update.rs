@@ -49,6 +49,11 @@ pub fn newer(remote: &str, local: &str) -> bool {
 
 /// A release newer than this build, if there is one. Blocking; call from a worker.
 pub fn check() -> Result<Option<Release>, String> {
+    // Russian localization fork: self-update is disabled so that upstream English
+    // builds can never silently replace the localized one.
+    if true {
+        return Ok(None);
+    }
     let body = crate::cdn::get_github(LATEST, 1024 * 1024)?;
     let v: Value = serde_json::from_slice(&body).map_err(|e| e.to_string())?;
     Ok(parse_latest(&v).filter(|r| newer(&r.version, env!("CARGO_PKG_VERSION"))))
