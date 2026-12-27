@@ -336,8 +336,8 @@ pub(crate) fn thread_name(cx: &gpui_kit::App, t: &Thread) -> String {
     let names: Vec<String> = t.members.iter().map(|&u| nickname_of(t, u).map(str::to_owned).unwrap_or_else(|| user(cx, u).name.to_string())).collect();
     match names.len() {
         0 => user(cx, t.user).name.to_string(),
-        1 | 2 => names.join(" and "),
-        n => format!("{}, {} and {} others", names[0], names[1], n - 2),
+        1 | 2 => names.join(" и "),
+        n => format!("{}, {} и ещё {}", names[0], names[1], n - 2),
     }
 }
 
@@ -665,7 +665,7 @@ impl MessagesView {
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let composer = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 6).placeholder("Message...").submit_on_enter(true));
+        let composer = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 6).placeholder("Сообщение…").submit_on_enter(true));
         let sub = cx.subscribe_in(&composer, window, |this, input, ev: &InputEvent, window, cx| match ev {
             InputEvent::Change => {
                 // GPUI can't draw colour emoji glyphs: each emoji becomes a token drawn as its image.
@@ -690,7 +690,7 @@ impl MessagesView {
                 }
             })
         };
-        let inbox_query = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+        let inbox_query = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск"));
         let query_sub = cx.subscribe(&inbox_query, |this, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 this.inbox_filter = input.read(cx).value().trim().to_lowercase();
@@ -1146,8 +1146,8 @@ impl MessagesView {
                     eprintln!("[action] notification reply: {e}");
                     let name = thread_name(cx, &thread);
                     match (&v.live, v.focused) {
-                        (Some(l), false) => l.toasts.show(&thread.id.to_string(), &format!("Couldn't send to {name}"), &text, None),
-                        _ => crate::classic::shell::toast(cx, "Couldn't send message", format!("Your reply to {name} wasn't sent."), 3),
+                        (Some(l), false) => l.toasts.show(&thread.id.to_string(), &format!("Сообщение для {name} не отправлено"), &text, None),
+                        _ => crate::classic::shell::toast(cx, "Не удалось отправить сообщение", format!("Твой ответ для {name} не отправлен."), 3),
                     }
                 }
             })
@@ -1230,7 +1230,7 @@ impl MessagesView {
             reactions: Vec::new(),
             reactors: Vec::new(),
             nickname: None,
-            reply: self.reply_msg.as_ref().map(|r| (if r.from_me { "you".into() } else { r.nickname.clone().unwrap_or_default() }, match &r.body { MessageBody::Text(t) => t.clone(), _ => "Attachment".into() })),
+            reply: self.reply_msg.as_ref().map(|r| (if r.from_me { "you".into() } else { r.nickname.clone().unwrap_or_default() }, match &r.body { MessageBody::Text(t) => t.clone(), _ => "Вложение".into() })),
             reply_id: self.reply_msg.as_ref().map(|r| r.id),
             quote: None,
         });
@@ -1250,7 +1250,7 @@ impl MessagesView {
             && let Some(i) = list.iter().position(|t| t.id == thread.id)
         {
             let mut t = list.remove(i);
-            t.preview = format!("You: {text}");
+            t.preview = format!("Ты: {text}");
             t.last_at = mock::now();
             list.insert(0, t);
             // Top of the unpinned ones: pinned chats stay above (the sort is stable).
@@ -1295,7 +1295,7 @@ impl MessagesView {
                             // It goes out by itself when the connection is back.
                             v.offline.push((thread_again, id, text_again, reply_again));
                         } else {
-                            crate::classic::shell::toast(cx, "Couldn't send message", "Check your connection and try again.", 3);
+                            crate::classic::shell::toast(cx, "Не удалось отправить сообщение", "Проверь подключение и попробуй ещё раз.", 3);
                         }
                     }
                 }
@@ -1343,7 +1343,7 @@ impl MessagesView {
         self.note_anim.set_spring(Spring::SMOOTH);
         self.note_anim.animate_to(1.0);
         // Theirs: a reply box. Yours: the box for a new note (Instagram caps notes at 60 characters).
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(if id == 0 { "Share a thought..." } else { "Send message" }));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(if id == 0 { "Поделись мыслью…" } else { "Отправить сообщение" }));
         let sub = cx.subscribe_in(&input, window, move |this, input, ev: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
                 let text = input.read(cx).value().trim().to_string();
@@ -1401,11 +1401,11 @@ impl MessagesView {
         cx.spawn(async move |this, cx| {
             let res = cx.background_spawn(async move { data.post_note(&text) }).await;
             this.update(cx, |v, cx| match res {
-                Ok(()) => crate::classic::shell::toast(cx, "Note shared", "", 0),
+                Ok(()) => crate::classic::shell::toast(cx, "Заметка опубликована", "", 0),
                 Err(e) => {
                     eprintln!("[action] note: {e}");
                     v.my_note = before;
-                    crate::classic::shell::toast(cx, "Couldn't share your note", "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, "Не удалось поделиться заметкой", "Попробуй ещё раз через минуту.", 3);
                     cx.notify();
                 }
             })
@@ -1421,11 +1421,11 @@ impl MessagesView {
         cx.spawn(async move |this, cx| {
             let res = cx.background_spawn(async move { data.delete_note() }).await;
             this.update(cx, |v, cx| match res {
-                Ok(()) => crate::classic::shell::toast(cx, "Note deleted", "", 0),
+                Ok(()) => crate::classic::shell::toast(cx, "Заметка удалена", "", 0),
                 Err(e) => {
                     eprintln!("[action] delete note: {e}");
                     (v.my_note, v.my_note_audio) = (before, audio);
-                    crate::classic::shell::toast(cx, "Couldn't delete your note", "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, "Не удалось удалить заметку", "Попробуй ещё раз через минуту.", 3);
                     cx.notify();
                 }
             })
@@ -1449,11 +1449,11 @@ impl MessagesView {
                     if let Some(l) = &v.live {
                         l.watch.poke();
                     }
-                    crate::classic::shell::toast(cx, "Sent", "", 0);
+                    crate::classic::shell::toast(cx, "Отправлено", "", 0);
                 }
                 Err(e) => {
                     eprintln!("[action] note reply: {e}");
-                    crate::classic::shell::toast(cx, "Couldn't send message", "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, "Не удалось отправить сообщение", "Попробуй ещё раз через минуту.", 3);
                 }
             })
             .ok();
@@ -1477,7 +1477,7 @@ impl MessagesView {
         // A note is text, a song line ("♫ title · artist"), or text over a song line.
         let (body, song) = match note.as_deref() {
             Some(n) => (n.lines().find(|l| !l.starts_with('\u{266B}')).map(str::to_string), n.lines().find(|l| l.starts_with('\u{266B}')).map(|l| l.trim_start_matches('\u{266B}').trim().to_string())),
-            None => (Some("Share a thought...".to_string()), None),
+            None => (Some("Поделись мыслью…".to_string()), None),
         };
         let (title, artist) = match song.as_deref().map(|s| s.split_once(" · ").map_or((s, None), |(a, b)| (a, Some(b)))) {
             Some((a, b)) => (Some(a.to_string()), b.map(str::to_string)),
@@ -1519,7 +1519,7 @@ impl MessagesView {
                 .flex_col()
                 .items_center()
                 .gap_3()
-                .when(note.is_some(), |d| d.child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Shared with followers you follow back")))
+                .when(note.is_some(), |d| d.child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Видно подписчикам, на которых ты подписан в ответ")))
                 .when_some(self.note_reply.clone(), |d, input| {
                     d.child(div().w_full().h(px(44.)).px_4().rounded(radius::FULL).border_1().border_color(t.border_subtle).flex().items_center().type_style(Type::Body).child(Input::new(&input)))
                 })
@@ -1536,7 +1536,7 @@ impl MessagesView {
                             let text = this.note_reply.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
                             this.post_note(text, cx);
                         }))
-                        .child(div().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if note.is_some() { "Leave a new note" } else { "Share a note" })),
+                        .child(div().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if note.is_some() { "Оставить новую заметку" } else { "Поделиться заметкой" })),
                 )
                 .when(note.is_some(), |d| {
                     d.child(
@@ -1546,7 +1546,7 @@ impl MessagesView {
                             .type_style(Type::BodyStrong)
                             .text_color(t.accent)
                             .on_click(cx.listener(|this, _, _, cx| this.delete_note(cx)))
-                            .child("Delete note"),
+                            .child("Удалить заметку"),
                     )
                 })
                 .into_any_element()
@@ -1600,7 +1600,7 @@ impl MessagesView {
                         // Clicks inside the card don't close it.
                         .on_click(|_, _, cx| cx.stop_propagation())
                         .child(div().relative().pt(px(56.)).flex().flex_col().items_center().child(user_avatar(&who, 180., window, cx)).child(div().absolute().top_0().child(bubble)))
-                        .child(div().type_style(Type::Title2).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(if id == 0 { "Your note".to_string() } else { who.username.to_string() }))
+                        .child(div().type_style(Type::Title2).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(if id == 0 { "Твоя заметка".to_string() } else { who.username.to_string() }))
                         .child(footer),
                 )
                 .into_any_element(),
@@ -1640,7 +1640,7 @@ impl MessagesView {
         let this = cx.entity().downgrade();
         crate::classic::data::act(
             cx,
-            "edit the message",
+            "отредактировать сообщение",
             move |cx| {
                 let _ = this.update(cx, |v, cx| {
                     if let Some(m) = v.pane.as_mut().filter(|p| p.thread.id == tid).and_then(|p| p.messages.iter_mut().find(|m| m.id == mid)) {
@@ -1666,7 +1666,7 @@ impl MessagesView {
         let (this, back) = (cx.entity().downgrade(), msg.clone());
         crate::classic::data::act(
             cx,
-            "unsend the message",
+            "отменить отправку сообщения",
             move |cx| {
                 let _ = this.update(cx, |v, cx| {
                     if let Some(p) = v.pane.as_mut().filter(|p| p.thread.id == tid) {
@@ -1689,8 +1689,8 @@ impl MessagesView {
         cx.spawn(async move |this, cx| {
             let result = cx.background_spawn(async move { data.forward(&from, &msg, &to) }).await;
             this.update(cx, |_, cx| match result {
-                Ok(()) => crate::classic::shell::toast(cx, format!("Forwarded to {name}"), "", 0),
-                Err(e) => crate::classic::shell::toast(cx, "Couldn't forward", e, 3),
+                Ok(()) => crate::classic::shell::toast(cx, format!("Переслано: {name}"), "", 0),
+                Err(e) => crate::classic::shell::toast(cx, "Не удалось переслать", e, 3),
             })
             .ok();
         })
@@ -1709,7 +1709,7 @@ impl MessagesView {
         let this = cx.entity().downgrade();
         crate::classic::data::act(
             cx,
-            if on { "pin the chat" } else { "unpin the chat" },
+            if on { "закрепить чат" } else { "открепить чат" },
             move |cx| {
                 let _ = this.update(cx, |v, cx| {
                     if let Some(list) = v.threads.as_mut() {
@@ -1734,11 +1734,11 @@ impl MessagesView {
         if let Some(t) = self.threads.as_mut().and_then(|l| l.iter_mut().find(|t| t.id == tid)) {
             t.muted = on;
         }
-        crate::classic::shell::toast(cx, if on { "Chat muted" } else { "Chat unmuted" }, "", 0);
+        crate::classic::shell::toast(cx, if on { "Звук чата отключён" } else { "Звук чата включён" }, "", 0);
         let this = cx.entity().downgrade();
         crate::classic::data::act(
             cx,
-            if on { "mute the chat" } else { "unmute the chat" },
+            if on { "отключить звук чата" } else { "включить звук чата" },
             move |cx| {
                 let _ = this.update(cx, |v, cx| {
                     v.mute.insert(tid, !on);
@@ -1762,7 +1762,7 @@ impl MessagesView {
         let (this, back) = (cx.entity().downgrade(), thread.clone());
         crate::classic::data::act(
             cx,
-            "delete the chat",
+            "удалить чат",
             move |cx| {
                 let _ = this.update(cx, |v, cx| {
                     if let Some(list) = v.threads.as_mut() {
@@ -1799,7 +1799,7 @@ impl MessagesView {
             sr.input.update(cx, |i, cx| i.focus(window, cx));
             return;
         }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search this chat"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск по чату"));
         let sub = cx.subscribe_in(&input, window, |this, input, ev: &InputEvent, _, cx| match ev {
             InputEvent::Change => {
                 let q = input.read(cx).value().trim().to_lowercase();
@@ -1842,7 +1842,7 @@ impl MessagesView {
             .or_else(|| p.messages[..from.min(p.messages.len())].iter().rev().find(|m| matches!(&m.body, MessageBody::Text(t) if *t == quoted)))
             .map(|m| m.id));
         let Some(id) = target else {
-            return crate::classic::shell::toast(cx, "That message is further back", "Scroll up to load older messages.", 2);
+            return crate::classic::shell::toast(cx, "Это сообщение выше", "Прокрути вверх, чтобы загрузить старые сообщения.", 2);
         };
         if let Some(row) = p.rows.iter().position(|r| matches!(r, Row::Msg { ix, .. } if p.messages[*ix].id == id)) {
             p.list.set_follow_mode(gpui_kit::FollowMode::Normal);
@@ -2008,7 +2008,7 @@ impl MessagesView {
                         let u = crate::classic::data::user(cx, *u).clone();
                         (user_avatar(&u, 40., window, cx).into_any_element(), u.username.clone().into(), u.name.clone().into())
                     }
-                    None => (div().size(px(40.)).flex().items_center().justify_center().child(ui::icon("users", 22., t.text)).into_any_element(), "everyone".into(), "Mention everyone in this chat".into()),
+                    None => (div().size(px(40.)).flex().items_center().justify_center().child(ui::icon("users", 22., t.text)).into_any_element(), "Все".into(), "Упомянуть всех в этом чате".into()),
                 };
                 div()
                     .id(ElementId::NamedInteger("mention-row".into(), i as u64))
@@ -2071,7 +2071,7 @@ impl MessagesView {
                 match k.key.as_str() {
                     "r" => {
                         let name = nickname_of(&p.thread, m.sender).map(str::to_owned).unwrap_or_else(|| crate::classic::data::user(cx, m.sender).name.to_string());
-                        self.reply_to = Some(if m.from_me { "yourself".into() } else { name.into() });
+                        self.reply_to = Some(if m.from_me { "себе".into() } else { name.into() });
                         self.reply_msg = Some(m);
                         self.composer.update(cx, |c, cx| c.focus(window, cx));
                         cx.notify();
@@ -2115,7 +2115,7 @@ impl MessagesView {
         let sr = self.search.as_ref()?;
         let a = crate::classic::widgets::enter("search-in", Spring::SNAPPY, window, cx);
         let t = theme(cx).clone();
-        let label = if sr.hits.is_empty() { "No results".to_string() } else { format!("{} of {}", sr.hits.len() - sr.at, sr.hits.len()) };
+        let label = if sr.hits.is_empty() { "Ничего не найдено".to_string() } else { format!("{} из {}", sr.hits.len() - sr.at, sr.hits.len()) };
         Some(
             div()
                 .flex_shrink_0()
@@ -2131,9 +2131,9 @@ impl MessagesView {
                 .child(ui::icon("search", 16., t.text_secondary))
                 .child(div().flex_1().type_style(Type::Body).child(Input::new(&sr.input)))
                 .child(div().type_style(Type::Caption).text_color(t.text_secondary).child(label))
-                .child(IconButton::new("search-up", "chevron-left").side(16.).tooltip("Previous").on_click(cx.listener(|this, _, _, cx| this.next_hit(-1, cx))))
-                .child(IconButton::new("search-down", "chevron-right").side(16.).tooltip("Next").on_click(cx.listener(|this, _, _, cx| this.next_hit(1, cx))))
-                .child(IconButton::new("search-close", "x").side(16.).tooltip("Close search").on_click(cx.listener(|this, _, _, cx| {
+                .child(IconButton::new("search-up", "chevron-left").side(16.).tooltip("Предыдущее").on_click(cx.listener(|this, _, _, cx| this.next_hit(-1, cx))))
+                .child(IconButton::new("search-down", "chevron-right").side(16.).tooltip("Следующее").on_click(cx.listener(|this, _, _, cx| this.next_hit(1, cx))))
+                .child(IconButton::new("search-close", "x").side(16.).tooltip("Закрыть поиск").on_click(cx.listener(|this, _, _, cx| {
                     this.search = None;
                     cx.notify();
                 })))
@@ -2196,7 +2196,7 @@ impl MessagesView {
                         .flex()
                         .flex_col()
                         .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(div().h(px(48.)).flex().items_center().justify_center().border_b_1().border_color(t.border).type_style(Type::BodyStrong).text_color(t.text).child("Forward to"))
+                        .child(div().h(px(48.)).flex().items_center().justify_center().border_b_1().border_color(t.border).type_style(Type::BodyStrong).text_color(t.text).child("Переслать"))
                         .child(div().id("forward-list").flex_1().overflow_y_scroll().py_1().children(rows)),
                 )
                 .into_any_element(),
@@ -2213,7 +2213,7 @@ impl MessagesView {
             }
             Err(e) => {
                 eprintln!("[action] send {what}: {e}");
-                crate::classic::shell::toast(cx, format!("Couldn't send {what}"), e, 3);
+                crate::classic::shell::toast(cx, format!("Не удалось отправить {what}"), e, 3);
             }
         }
         cx.notify();
@@ -2234,7 +2234,7 @@ impl MessagesView {
             let name = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
             match std::fs::read(&path) {
                 Ok(bytes) => self.attach(name, bytes, cx),
-                Err(e) => crate::classic::shell::toast(cx, "Couldn't read that file", e.to_string(), 3),
+                Err(e) => crate::classic::shell::toast(cx, "Не удалось прочитать файл", e.to_string(), 3),
             }
         }
     }
@@ -2242,13 +2242,13 @@ impl MessagesView {
     /// Add a file to the composer (photo button, paste, drag and drop).
     pub(crate) fn attach(&mut self, name: String, bytes: Vec<u8>, cx: &mut Context<Self>) {
         let Some(mime) = media_mime(&name, &bytes) else {
-            return crate::classic::shell::toast(cx, "That file type can't be sent", "Attach a photo or a video.", 3);
+            return crate::classic::shell::toast(cx, "Такой тип файла отправить нельзя", "Прикрепи фото или видео.", 3);
         };
         if bytes.len() > 25 * 1024 * 1024 {
-            return crate::classic::shell::toast(cx, "That file is too large", "Instagram takes files up to 25 MB.", 3);
+            return crate::classic::shell::toast(cx, "Файл слишком большой", "Instagram принимает файлы до 25 МБ.", 3);
         }
         if self.attachments.len() >= 10 {
-            return crate::classic::shell::toast(cx, "Up to 10 files at a time", "", 2);
+            return crate::classic::shell::toast(cx, "Не больше 10 файлов за раз", "", 2);
         }
         let id = self.attachments.iter().map(|a| a.id).max().unwrap_or(0) + 1;
         let bytes = Arc::new(bytes);
@@ -2299,7 +2299,7 @@ impl MessagesView {
                                 let png = cx.background_spawn(async move { to_png(&bytes) }).await;
                                 this.update(cx, |v, cx| match png {
                                     Some(png) => v.attach("image.png".into(), png, cx),
-                                    None => crate::classic::shell::toast(cx, "That image can't be pasted", "Try saving it and attaching the file.", 3),
+                                    None => crate::classic::shell::toast(cx, "Это изображение не вставить", "Попробуй сохранить его и прикрепить файл.", 3),
                                 })
                                 .ok();
                             })
@@ -2337,10 +2337,10 @@ impl MessagesView {
                             failed += 1;
                         }
                     }
-                    if failed == 0 { Ok(()) } else { Err(format!("{failed} of {n} didn't send.")) }
+                    if failed == 0 { Ok(()) } else { Err(format!("Не отправлено: {failed} из {n}.")) }
                 })
                 .await;
-            this.update(cx, |v, cx| v.sent(if n == 1 { "the file" } else { "the files" }, result, cx)).ok();
+            this.update(cx, |v, cx| v.sent(if n == 1 { "файл" } else { "файлы" }, result, cx)).ok();
         })
         .detach();
         cx.notify();
@@ -2430,7 +2430,7 @@ impl MessagesView {
         if self.gifs.take().is_some() {
             return cx.notify();
         }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search GIPHY"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск по GIPHY"));
         let sub = cx.subscribe(&input, |this, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 let q = input.read(cx).value().to_string();
@@ -2494,7 +2494,7 @@ impl MessagesView {
         let data = cx.global::<Data>().0.clone();
         cx.spawn(async move |this, cx| {
             let result = cx.background_spawn(async move { data.send_gif(&thread, &gif, sticker) }).await;
-            this.update(cx, |v, cx| v.sent(if sticker { "sticker" } else { "GIF" }, result, cx)).ok();
+            this.update(cx, |v, cx| v.sent(if sticker { "стикер" } else { "GIF" }, result, cx)).ok();
         })
         .detach();
         cx.notify();
@@ -2529,7 +2529,7 @@ impl MessagesView {
                 }))
                 .child(label)
         };
-        let tabs = div().flex().flex_row().gap_1().child(tab("gif-tab", "GIFs", !g.stickers, false)).child(tab("sticker-tab", "Stickers", g.stickers, true));
+        let tabs = div().flex().flex_row().gap_1().child(tab("gif-tab", "GIF", !g.stickers, false)).child(tab("sticker-tab", "Стикеры", g.stickers, true));
         let grid: AnyElement = match &g.results {
             None => skel.unwrap_or_else(|| div().into_any_element()),
             Some(r) if r.is_empty() => match g.error.clone() {
@@ -2541,7 +2541,7 @@ impl MessagesView {
                     }),
                     cx,
                 ),
-                None => ui::empty_state("search", "No results", "", None, cx),
+                None => ui::empty_state("search", "Ничего не найдено", "", None, cx),
             },
             Some(r) => div()
                 .id("gif-grid")
@@ -2654,7 +2654,7 @@ impl MessagesView {
             if let Err(e) = started {
                 this.update(cx, |v, cx| {
                     v.recording = None;
-                    crate::classic::shell::toast(cx, "Couldn't record", e, 3);
+                    crate::classic::shell::toast(cx, "Не удалось записать", e, 3);
                     cx.notify();
                 })
                 .ok();
@@ -2672,19 +2672,19 @@ impl MessagesView {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
-                    let recorder = rec.recorder.lock().unwrap().take().ok_or("recording hadn't started")?;
+                    let recorder = rec.recorder.lock().unwrap().take().ok_or("Запись ещё не началась")?;
                     let clip = recorder.finish()?;
                     if !send {
                         return Ok(());
                     }
                     if clip.duration_ms < 700 {
-                        return Err("Hold the recording a little longer.".to_owned());
+                        return Err("Подержи запись чуть дольше.".to_owned());
                     }
                     data.send_voice(&thread, &clip.m4a, &clip.amplitudes)
                 })
                 .await;
             if send {
-                this.update(cx, |v, cx| v.sent("voice message", result, cx)).ok();
+                this.update(cx, |v, cx| v.sent("голосовое сообщение", result, cx)).ok();
             }
         })
         .detach();
@@ -2710,12 +2710,12 @@ impl MessagesView {
                 .flex_row()
                 .items_center()
                 .gap_3()
-                .child(IconButton::new("rec-cancel", "x").side(22.).tooltip("Cancel").color(t.on_accent_fill).on_click(cx.listener(|this, _, _, cx| this.stop_recording(false, cx))))
+                .child(IconButton::new("rec-cancel", "x").side(22.).tooltip("Отмена").color(t.on_accent_fill).on_click(cx.listener(|this, _, _, cx| this.stop_recording(false, cx))))
                 .child(div().size(px(10.)).rounded(radius::FULL).bg(gpui_kit::hsla(0., 0.85, 0.55, if (ms / 500) % 2 == 0 { 1. } else { 0.4 })))
-                .child(div().flex_1().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if live { format!("{}:{:02}", ms / 60_000, ms / 1000 % 60) } else { "Starting microphone…".to_owned() }))
+                .child(div().flex_1().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if live { format!("{}:{:02}", ms / 60_000, ms / 1000 % 60) } else { "Запускаем микрофон…".to_owned() }))
                 .child(
                     Pressable::new("rec-send")
-                        .tooltip("Send voice message")
+                        .tooltip("Отправить голосовое сообщение")
                         .radius(radius::FULL)
                         .fill(t.on_accent_fill)
                         .size(px(34.))
@@ -2770,7 +2770,7 @@ impl MessagesView {
             let result = cx.background_spawn(async move { data.accept_request(&thread) }).await;
             if let Err(e) = result {
                 eprintln!("[action] accept request: {e}");
-                this.update(cx, |_, cx| crate::classic::shell::toast(cx, "Couldn't accept request", "Try again in a moment.", 3)).ok();
+                this.update(cx, |_, cx| crate::classic::shell::toast(cx, "Не удалось принять запрос", "Попробуй ещё раз через минуту.", 3)).ok();
             }
         })
         .detach();
@@ -2808,7 +2808,7 @@ impl MessagesView {
         let sent = if adding { emoji } else { previous.unwrap_or(emoji) };
         crate::classic::data::act(
             cx,
-            if adding { "react" } else { "unreact" },
+            if adding { "поставить реакцию" } else { "убрать реакцию" },
             move |cx| {
                 let _ = this.update(cx, |v, cx| {
                     if let Some(m) = v.pane.as_mut().filter(|p| p.thread.id == tid).and_then(|p| p.messages.iter_mut().find(|m| m.id == mid)) {
@@ -2848,7 +2848,7 @@ impl MessagesView {
     }
 
     pub fn open_new_message(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search..."));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск…"));
         input.update(cx, |i, cx| i.focus(window, cx));
         let sub = cx.subscribe(&input, |this, input, ev: &InputEvent, cx| {
             if !matches!(ev, InputEvent::Change) {
@@ -2938,9 +2938,9 @@ impl MessagesView {
         let id = thread.id;
         // Instagram's snippet priority; the "· 19m" stamp only follows real message snippets.
         let (snippet, stamp) = match active {
-            _ if typing => ("Typing...".to_string(), false),
+            _ if typing => ("Печатает…".to_string(), false),
             Some(a) if !thread.unread => (active_label(a), false),
-            _ if thread.unread_count > 1 => (format!("{} new messages", thread.unread_count), true),
+            _ if thread.unread_count > 1 => (format!("Новых сообщений: {}", thread.unread_count), true),
             _ => (thread.preview.clone(), true),
         };
         let pinned = thread.pinned;
@@ -2964,9 +2964,9 @@ impl MessagesView {
                     move |cx: &mut gpui_kit::App| drop(me.update(cx, |this, cx| f(this, id, cx)))
                 };
                 let items = vec![
-                    crate::classic::ctxmenu::item(if pinned { "Unpin" } else { "Pin" }, act(Self::toggle_pin)),
-                    crate::classic::ctxmenu::item(if muted { "Unmute" } else { "Mute" }, act(Self::toggle_mute)),
-                    crate::classic::ctxmenu::item("Delete chat", act(Self::delete_chat)).danger(),
+                    crate::classic::ctxmenu::item(if pinned { "Открепить" } else { "Закрепить" }, act(Self::toggle_pin)),
+                    crate::classic::ctxmenu::item(if muted { "Включить звук" } else { "Отключить звук" }, act(Self::toggle_mute)),
+                    crate::classic::ctxmenu::item("Удалить чат", act(Self::delete_chat)).danger(),
                 ];
                 crate::classic::shell::context_menu(cx, e.position, items);
             }))
@@ -3026,7 +3026,7 @@ impl MessagesView {
         match p.rows.get(row_ix) {
             Some(Row::Divider) if ui::ink::theme::hosting() => {
                 let t = theme(cx);
-                div().w_full().my(px(8.)).h(px(32.)).flex().items_center().justify_center().bg(ui::ink::ink().wash1).type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(t.text_secondary).child("New messages").into_any_element()
+                div().w_full().my(px(8.)).h(px(32.)).flex().items_center().justify_center().bg(ui::ink::ink().wash1).type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(t.text_secondary).child("Новые сообщения").into_any_element()
             }
             Some(Row::Time(label)) if ui::ink::theme::hosting() => {
                 let t = theme(cx);
@@ -3051,13 +3051,13 @@ impl MessagesView {
                     .items_center()
                     .gap(px(12.))
                     .child(line())
-                    .child(div().type_style(Type::Caption).font_weight(gpui_kit::FontWeight::SEMIBOLD).text_color(t.text_secondary).child("New messages"))
+                    .child(div().type_style(Type::Caption).font_weight(gpui_kit::FontWeight::SEMIBOLD).text_color(t.text_secondary).child("Новые сообщения"))
                     .child(line())
                     .into_any_element()
             }
             Some(Row::Older) => {
                 let t = theme(cx);
-                div().w_full().h(px(52.)).flex().items_center().justify_center().type_style(Type::Caption).text_color(t.text_secondary).child("Loading older messages…").into_any_element()
+                div().w_full().h(px(52.)).flex().items_center().justify_center().type_style(Type::Caption).text_color(t.text_secondary).child("Загружаем старые сообщения…").into_any_element()
             }
             Some(Row::Time(label)) => {
                 let t = theme(cx);
@@ -3084,9 +3084,9 @@ impl MessagesView {
                     .items_center()
                     .child(user_avatar(&u, 96., window, cx))
                     .child(div().mt_3().type_style(Type::Title2).text_color(t.text).child(thread_name(cx, &p.thread)))
-                    .child(div().type_style(Type::Callout).text_color(t.text_secondary).child(if is_group(&p.thread) { format!("{} members", p.people().len() + 1) } else { format!("{} · taqueria", u.username) }))
+                    .child(div().type_style(Type::Callout).text_color(t.text_secondary).child(if is_group(&p.thread) { format!("Участников: {}", p.people().len() + 1) } else { format!("{} · taqueria", u.username) }))
                     .when_some(p.load_err.clone().filter(|_| p.messages.is_empty()), |d, why| {
-                        d.child(div().mt_3().max_w(px(360.)).text_center().type_style(Type::Callout).text_color(t.warning).child(format!("Couldn't load the messages. {why}")))
+                        d.child(div().mt_3().max_w(px(360.)).text_center().type_style(Type::Callout).text_color(t.warning).child(format!("Не удалось загрузить сообщения. {why}")))
                     })
                     .child(
                         // Placeholder: Lumen has no profile route for chat partners yet; press state only.
@@ -3102,7 +3102,7 @@ impl MessagesView {
                             .px_4()
                             .flex()
                             .items_center()
-                            .child(div().type_style(Type::CalloutStrong).text_color(t.text).child("View profile")),
+                            .child(div().type_style(Type::CalloutStrong).text_color(t.text).child("Открыть профиль")),
                     )
                     .into_any_element()
             }
@@ -3208,7 +3208,7 @@ impl MessagesView {
                 let quote = m.reply.clone().map(|(whose, quoted)| {
                     let mine_quoted = whose == "you";
                     let jump = quoted.clone();
-                    let name = if mine_quoted { "You".to_string() } else if whose.is_empty() { "Message".to_string() } else { whose };
+                    let name = if mine_quoted { "Ты".to_string() } else if whose.is_empty() { "Сообщение".to_string() } else { whose };
                     div()
                         .id("reply-quote")
                         .mb(px(4.))
@@ -3274,7 +3274,7 @@ impl MessagesView {
                                         .text_color(if mine { fg } else { t.accent })
                                         .cursor_pointer()
                                         .hover(|s| s.opacity(0.8))
-                                        .child(if folded { "Show more" } else { "Show less" })
+                                        .child(if folded { "Показать больше" } else { "Свернуть" })
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if !this.unfolded.remove(&id) {
                                                 this.unfolded.insert(id);
@@ -3379,7 +3379,7 @@ impl MessagesView {
                     .when_some(url.clone(), |d, url| d.cursor_pointer().on_click(move |_, _, cx| crate::classic::media::toggle_audio(cx, &key, &url)))
                     .child(ui::icon(if url.is_none() { "mic" } else if playing { "pause" } else { "play" }, 16., fg))
                     .child(div().relative().w(px(90.)).h(px(2.)).rounded(radius::FULL).bg(track).child(div().absolute().left_0().top_0().h(px(2.)).w(px(90. * fill)).rounded(radius::FULL).bg(fg)))
-                    .child(div().type_style(Type::Caption).text_color(if mine { t.on_accent_fill } else { t.text_secondary }).child(if total == 0 { "Voice message".to_owned() } else { format!("{}:{:02}", shown / 60_000, shown / 1000 % 60) }))
+                    .child(div().type_style(Type::Caption).text_color(if mine { t.on_accent_fill } else { t.text_secondary }).child(if total == 0 { "Голосовое сообщение".to_owned() } else { format!("{}:{:02}", shown / 60_000, shown / 1000 % 60) }))
                     .into_any_element()
             }
             MessageBody::Sticker { seed, aspect, anim } => {
@@ -3409,14 +3409,14 @@ impl MessagesView {
                     div()
                         .flex()
                         .flex_col()
-                        .child(div().type_style(Type::BodyStrong).text_color(t.text).child(if *replayable { "View twice" } else { "View once" }))
-                        .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Open it in the Instagram app on your phone.")),
+                        .child(div().type_style(Type::BodyStrong).text_color(t.text).child(if *replayable { "Просмотр дважды" } else { "Просмотр один раз" }))
+                        .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Открой это в приложении Instagram на телефоне.")),
                 )
                 .into_any_element(),
             // Call-log row as Instagram's card: "Audio call started · 2:24 PM", round icon on the left.
             MessageBody::Call { video, ended, missed } => {
-                let kind = if *video { "Video call" } else { "Audio call" };
-                let title = if *missed { format!("Missed {}", kind.to_lowercase()) } else { format!("{kind} {}", if *ended { "ended" } else { "started" }) };
+                let kind = if *video { "Видеозвонок" } else { "Аудиозвонок" };
+                let title = if *missed { format!("Пропущенный {}", kind.to_lowercase()) } else { format!("{kind} {}", if *ended { "завершён" } else { "начат" }) };
                 div()
                     .px(px(14.))
                     .py(px(10.))
@@ -3558,7 +3558,7 @@ impl MessagesView {
                 .shadow(t.e2())
                 .flex()
                 .flex_col()
-                .child(div().px_4().pb_2().type_style(Type::Headline).text_color(t.text).child("Reactions"))
+                .child(div().px_4().pb_2().type_style(Type::Headline).text_color(t.text).child("Реакции"))
                 .children(m.reactors.iter().zip(&m.reactions).enumerate().map(|(k, (u, e))| {
                     let (who, e, yours) = (user(cx, *u).clone(), *e, *u == 0);
                     div()
@@ -3584,8 +3584,8 @@ impl MessagesView {
                                 .min_w_0()
                                 .flex()
                                 .flex_col()
-                                .child(div().type_style(Type::Body).text_color(t.text).truncate().child(if yours { "You".to_string() } else { who.username.to_string() }))
-                                .when(yours, |d| d.child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Click to remove"))),
+                                .child(div().type_style(Type::Body).text_color(t.text).truncate().child(if yours { "Ты".to_string() } else { who.username.to_string() }))
+                                .when(yours, |d| d.child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Нажми, чтобы убрать"))),
                         )
                         .child(emoji_image(e, 22., cx))
                 }));
@@ -3697,7 +3697,7 @@ impl MessagesView {
         });
 
         // React · Reply · More beside the bubble on hover.
-        let reply_name: SharedString = if mine { "yourself".into() } else { sender_name.clone().into() };
+        let reply_name: SharedString = if mine { "себе".into() } else { sender_name.clone().into() };
         let copy = match &m.body {
             MessageBody::Text(text) => Some(text.clone()),
             _ => None,
@@ -3737,7 +3737,7 @@ impl MessagesView {
                         cx.notify();
                     }
                 }))
-                .child(item("menu-copy", "Copy text", copy.is_some()).on_click(cx.listener(move |this, _, _, cx| {
+                .child(item("menu-copy", "Копировать текст", copy.is_some()).on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(text) = copy.clone() {
                         cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(text));
                     }
@@ -3748,9 +3748,9 @@ impl MessagesView {
                 })))
                 .when(mine && can_edit && m.id <= LOCAL_IDS, |d| {
                     let mid = m.id;
-                    d.child(item("menu-edit", "Edit", true).on_click(cx.listener(move |this, _, window, cx| this.start_edit(mid, window, cx))))
+                    d.child(item("menu-edit", "Редактировать", true).on_click(cx.listener(move |this, _, window, cx| this.start_edit(mid, window, cx))))
                 })
-                .child(item("menu-forward", "Forward", m.id <= LOCAL_IDS).on_click({
+                .child(item("menu-forward", "Переслать", m.id <= LOCAL_IDS).on_click({
                     let msg = m.clone();
                     cx.listener(move |this, _, _, cx| {
                         if let Some(p) = this.pane.as_mut() {
@@ -3762,7 +3762,7 @@ impl MessagesView {
                 }))
                 .when(mine && m.id <= LOCAL_IDS, |d| {
                     let mid = m.id;
-                    d.child(item("menu-unsend", "Unsend", true).on_click(cx.listener(move |this, _, _, cx| this.unsend(mid, cx))))
+                    d.child(item("menu-unsend", "Отменить отправку", true).on_click(cx.listener(move |this, _, _, cx| this.unsend(mid, cx))))
                 })
         });
         let hover_actions = (actions > 0.01).then(|| {
@@ -3775,15 +3775,15 @@ impl MessagesView {
                 .flex_row()
                 .when(mine, |d| d.justify_end())
                 .opacity(actions)
-                .child(IconButton::new("react", "smile-plus").side(16.).tooltip("React").on_click(cx.listener(move |this, _, _, cx| this.open_picker(row_ix, cx))))
-                .child(IconButton::new("reply", "reply").side(16.).tooltip("Reply").on_click(cx.listener(move |this, _, window, cx| {
+                .child(IconButton::new("react", "smile-plus").side(16.).tooltip("Отреагировать").on_click(cx.listener(move |this, _, _, cx| this.open_picker(row_ix, cx))))
+                .child(IconButton::new("reply", "reply").side(16.).tooltip("Ответить").on_click(cx.listener(move |this, _, window, cx| {
                     this.reply_to = Some(reply_name.clone());
                     this.reply_msg = this.pane.as_ref().and_then(|p| p.messages.get(ix)).cloned();
                     // Type the reply straight away, like Instagram.
                     this.composer.update(cx, |c, cx| c.focus(window, cx));
                     cx.notify();
                 })))
-                .child(IconButton::new("more", "ellipsis").side(16.).tooltip("More").on_click(cx.listener(move |this, _, _, cx| {
+                .child(IconButton::new("more", "ellipsis").side(16.).tooltip("Ещё").on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(p) = this.pane.as_mut() {
                         // Open only: a click on More while open is also the menu's click-outside.
                         p.menu = Some(row_ix);
@@ -3845,9 +3845,9 @@ impl MessagesView {
                     })
                     // Instagram's reply: "X replied to Y" over a dimmed quote with a bar on the sender's side.
                     .when_some(m.reply.clone().filter(|_| !(ink && matches!(&m.body, MessageBody::Text(t) if emoji_only(t).is_none()))), |d, (whose, quoted)| {
-                        let who = if mine { "You".to_string() } else { sender_name.clone() };
+                        let who = if mine { "Ты".to_string() } else { sender_name.clone() };
                         let mine_quoted = whose == "you";
-                        let whose = if whose.is_empty() { "a message".to_string() } else { whose };
+                        let whose = if whose.is_empty() { "сообщение".to_string() } else { format!("сообщение от «{whose}»") };
                         let jump = quoted.clone();
                         let quote = div()
                             .id("reply-quote")
@@ -3866,7 +3866,7 @@ impl MessagesView {
                             .whitespace_nowrap()
                             .child(quoted);
                         let bar = div().w(px(3.)).rounded(radius::FULL).bg(t.border_subtle);
-                        d.child(div().px(px(12.)).pb(px(2.)).type_style(Type::Caption).text_color(t.text_secondary).child(format!("{who} replied to {whose}")))
+                        d.child(div().px(px(12.)).pb(px(2.)).type_style(Type::Caption).text_color(t.text_secondary).child(format!("{who} ответил(а) на {whose}")))
                             .child(div().flex().flex_row().gap(px(6.)).pb(px(2.)).children(if mine { [quote.into_any_element(), bar.into_any_element()] } else { [bar.into_any_element(), quote.into_any_element()] }))
                     })
                     // React · Reply · More sit beside the bubble itself, centered on it (not on the name
@@ -3898,7 +3898,7 @@ impl MessagesView {
                                 .type_style(Type::Caption)
                                 .text_color(if waiting { t.text_secondary } else { t.heart })
                                 .when(!waiting, |d| d.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.retry(id, cx))))
-                                .child(if waiting { "Waiting for connection…" } else { "Couldn't send · Retry" }),
+                                .child(if waiting { "Ждём подключения…" } else { "Не удалось отправить · Повторить" }),
                         )
                     })
                     // Live: Instagram's read receipts. Mock: everything older than now was seen.
@@ -3909,7 +3909,7 @@ impl MessagesView {
                                 .mt(px(if reacted { 18. } else { 4. }))
                                 .type_style(Type::Caption)
                                 .text_color(t.text_secondary)
-                                .child(if read { "Seen" } else { "Sent" }),
+                                .child(if read { "Просмотрено" } else { "Отправлено" }),
                         )
                     }),
             )
@@ -3936,7 +3936,7 @@ impl MessagesView {
         let list_state = p.list.clone();
         let group = is_group(&p.thread);
         let active = active_of(cx, &p.thread).filter(|_| !group);
-        let subtitle = if group { format!("{} members", p.people().len() + 1) } else { active.map_or_else(|| u.username.to_string(), active_label) };
+        let subtitle = if group { format!("Участников: {}", p.people().len() + 1) } else { active.map_or_else(|| u.username.to_string(), active_label) };
         let header = div()
             .min_h(px(44.))
             .flex_shrink_0()
@@ -3978,13 +3978,13 @@ impl MessagesView {
                             .gap(px(6.))
                             .on_click(move |_, _, cx| crate::classic::call::join(cx, &thread))
                             .child(ui::icon("phone", 16., t.on_accent_fill))
-                            .child(div().type_style(Type::CalloutStrong).text_color(t.on_accent_fill).child("Join call")),
+                            .child(div().type_style(Type::CalloutStrong).text_color(t.on_accent_fill).child("Присоединиться к звонку")),
                     )
                 } else {
-                    d.child(IconButton::new("call-start", "phone").side(24.).color(t.text).tooltip("Start voice call").on_click(move |_, _, cx| crate::classic::call::start(cx, &thread)))
+                    d.child(IconButton::new("call-start", "phone").side(24.).color(t.text).tooltip("Начать голосовой звонок").on_click(move |_, _, cx| crate::classic::call::start(cx, &thread)))
                 }
             })
-            .child(IconButton::new("info", "info").side(24.).color(t.text).tooltip("Conversation information").on_click(cx.listener(|this, _, window, cx| {
+            .child(IconButton::new("info", "info").side(24.).color(t.text).tooltip("Информация о переписке").on_click(cx.listener(|this, _, window, cx| {
                 this.details = Some(!this.details_shown(window));
                 cx.notify();
             })));
@@ -4004,7 +4004,7 @@ impl MessagesView {
         } else {
             let (unread, pill, down) = (p.unread, p.pill.value(), p.down.value());
             let pill_el = (pill > 0.01).then(|| {
-                let label = if unread > 1 { format!("{unread} new messages") } else { "New messages".to_owned() };
+                let label = if unread > 1 { format!("Новых сообщений: {unread}") } else { "Новые сообщения".to_owned() };
                 div()
                     .absolute()
                     .bottom(px(12.))
@@ -4069,7 +4069,7 @@ impl MessagesView {
     /// Notes tray: your own note first, then partners' notes; a note opens its thread.
     pub(crate) fn notes_tray(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let me = user(cx, 0).clone();
-        let mut items = vec![note_item("note-me", &me, "Your note".into(), self.my_note.clone(), window, cx).on_click(cx.listener(|this, _, window, cx| this.open_note(0, window, cx)))];
+        let mut items = vec![note_item("note-me", &me, "Твоя заметка".into(), self.my_note.clone(), window, cx).on_click(cx.listener(|this, _, window, cx| this.open_note(0, window, cx)))];
         // Instagram's own tray has everyone; per-thread notes are only the fallback.
         for (u, note, _) in &self.tray {
             let (id, who) = (*u, user(cx, *u).clone());
@@ -4123,7 +4123,7 @@ impl MessagesView {
                             .child(ui::icon("chevron-down", 16., t.text)),
                     )
                     .child(div().flex_1())
-                    .child(IconButton::new("compose", "square-pen").side(22.).color(t.text).tooltip("New message").on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))),
+                    .child(IconButton::new("compose", "square-pen").side(22.).color(t.text).tooltip("Новое сообщение").on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))),
             )
             .child(
                 div()
@@ -4146,7 +4146,7 @@ impl MessagesView {
                     .flex()
                     .flex_row()
                     .justify_between()
-                    .child(div().type_style(Type::Headline).font_weight(FontWeight::BOLD).text_color(t.text).child("Messages"))
+                    .child(div().type_style(Type::Headline).font_weight(FontWeight::BOLD).text_color(t.text).child("Сообщения"))
                     // No requests are loaded, so the link sits at Instagram's 70% "none" opacity.
                     .child(
                         div()
@@ -4156,7 +4156,7 @@ impl MessagesView {
                             .text_color(t.accent)
                             .opacity(0.7)
                             .on_click(cx.listener(|this, _, _, cx| this.show_requests(cx)))
-                            .child("Requests"),
+                            .child("Запросы"),
                     ),
             )
     }
@@ -4210,7 +4210,7 @@ impl MessagesView {
                                     cx.stop_propagation();
                                     this.accept_request(accept.clone(), window, cx);
                                 }))
-                                .child(div().type_style(Type::CalloutStrong).text_color(t.on_accent_fill).child("Accept")),
+                                .child(div().type_style(Type::CalloutStrong).text_color(t.on_accent_fill).child("Принять")),
                         )
                         .into_any_element()
                 })
@@ -4230,11 +4230,11 @@ impl MessagesView {
                     .flex_row()
                     .items_center()
                     .gap_2()
-                    .child(IconButton::new("requests-back", "arrow-left").side(22.).color(t.text).tooltip("Back").on_click(cx.listener(|this, _, _, cx| {
+                    .child(IconButton::new("requests-back", "arrow-left").side(22.).color(t.text).tooltip("Назад").on_click(cx.listener(|this, _, _, cx| {
                         this.requests = false;
                         cx.notify();
                     })))
-                    .child(div().type_style(Type::Title2).text_color(t.text).child("Message requests")),
+                    .child(div().type_style(Type::Title2).text_color(t.text).child("Запросы на переписку")),
             )
             .when_some(rows, |d, rows| d.child(div().id("request-list").flex_1().overflow_y_scroll().children(rows)))
             .when(loading, |d| {
@@ -4257,7 +4257,7 @@ impl MessagesView {
             .when(self.request_threads.as_ref().is_some_and(|l| l.is_empty()), |d| {
                 d.child(div().flex_1().flex().items_center().justify_center().child(match self.request_err.clone() {
                     Some(why) => ui::error_state(why, crate::classic::widgets::retry(cx, |this, cx| this.show_requests(cx)), cx),
-                    None => ui::empty_state("message-circle", "No message requests", "You don't have any message requests.", None, cx),
+                    None => ui::empty_state("message-circle", "Нет запросов на переписку", "У тебя нет запросов на переписку.", None, cx),
                 }))
             })
     }
@@ -4271,7 +4271,7 @@ impl MessagesView {
         let muted = self.mute.get(&tid).copied().unwrap_or(p.thread.muted);
         let group = is_group(&p.thread);
         let people = p.people();
-        let (title, subtitle) = if group { (thread_name(cx, &p.thread), format!("{} members", people.len() + 1)) } else { (u.name.to_string(), u.username.to_string()) };
+        let (title, subtitle) = if group { (thread_name(cx, &p.thread), format!("Участников: {}", people.len() + 1)) } else { (u.name.to_string(), u.username.to_string()) };
         let members: Vec<AnyElement> = if group {
             people
                 .iter()
@@ -4308,7 +4308,7 @@ impl MessagesView {
             .when(!ui::ink::theme::hosting(), |d| d.border_l_1().border_color(t.border_subtle))
             .flex()
             .flex_col()
-            .child(div().min_h(px(76.)).px_4().flex().items_center().border_b_1().border_color(t.border_subtle).type_style(Type::Headline).text_color(t.text).child("Details"))
+            .child(div().min_h(px(76.)).px_4().flex().items_center().border_b_1().border_color(t.border_subtle).type_style(Type::Headline).text_color(t.text).child("Детали"))
             .child(
                 div()
                     .py_6()
@@ -4329,7 +4329,7 @@ impl MessagesView {
                     .flex_row()
                     .items_center()
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_mute(tid, cx)))
-                    .child(div().flex_1().type_style(Type::Body).text_color(t.text).child("Mute messages"))
+                    .child(div().flex_1().type_style(Type::Body).text_color(t.text).child("Отключить звук сообщений"))
                     .child(switch(muted, &t)),
             )
             .when(!group, |d| {
@@ -4341,11 +4341,11 @@ impl MessagesView {
                         .flex()
                         .items_center()
                         .on_click(move |_, _, cx| crate::classic::shell::open_profile(cx, uid))
-                        .child(div().type_style(Type::Body).text_color(t.text).child("View profile")),
+                        .child(div().type_style(Type::Body).text_color(t.text).child("Открыть профиль")),
                 )
             })
             .when(group, |d| {
-                d.child(div().px_4().pt_3().pb_1().type_style(Type::CalloutStrong).text_color(t.text).child("Members"))
+                d.child(div().px_4().pt_3().pb_1().type_style(Type::CalloutStrong).text_color(t.text).child("Участники"))
                     .child(div().id("details-members").max_h(px(280.)).overflow_y_scroll().flex().flex_col().children(members))
             })
             .child(self.shared_media(window, cx))
@@ -4376,9 +4376,9 @@ impl MessagesView {
             .overflow_y_scroll()
             .border_t_1()
             .border_color(t.border_subtle)
-            .child(div().px_4().pt_4().pb_2().type_style(Type::BodyStrong).text_color(t.text).child("Media"))
+            .child(div().px_4().pt_4().pb_2().type_style(Type::BodyStrong).text_color(t.text).child("Медиа"))
             .child(if items.is_empty() {
-                div().px_4().type_style(Type::Callout).text_color(t.text_secondary).child("Photos and videos you share appear here.").into_any_element()
+                div().px_4().type_style(Type::Callout).text_color(t.text_secondary).child("Здесь появятся фото и видео, которыми ты делишься.").into_any_element()
             } else {
                 div()
                     .px_2()
@@ -4484,8 +4484,8 @@ impl MessagesView {
                             .relative()
                             .border_b_1()
                             .border_color(t.border_subtle)
-                            .child(div().type_style(Type::Headline).text_color(t.text).child("New message"))
-                            .child(div().absolute().right(px(4.)).child(IconButton::new("new-msg-close", "x").side(18.).color(t.text).tooltip("Close").on_click(cx.listener(|this, _, w, cx| this.close_new_message(w, cx))))),
+                            .child(div().type_style(Type::Headline).text_color(t.text).child("Новое сообщение"))
+                            .child(div().absolute().right(px(4.)).child(IconButton::new("new-msg-close", "x").side(18.).color(t.text).tooltip("Закрыть").on_click(cx.listener(|this, _, w, cx| this.close_new_message(w, cx))))),
                     )
                     .child(
                         div()
@@ -4497,7 +4497,7 @@ impl MessagesView {
                             .gap_3()
                             .border_b_1()
                             .border_color(t.border_subtle)
-                            .child(div().type_style(Type::BodyStrong).text_color(t.text).child("To:"))
+                            .child(div().type_style(Type::BodyStrong).text_color(t.text).child("Кому:"))
                             .child(div().flex_1().type_style(Type::Body).text_color(t.text).child(Input::new(&n.input))),
                     )
                     .child(div().id("new-msg-hits").flex_1().min_h_0().overflow_y_scroll().py_2().children(rows).when(empty, |d| {
@@ -4507,7 +4507,7 @@ impl MessagesView {
                                 .py_3()
                                 .type_style(Type::Callout)
                                 .text_color(t.text_secondary)
-                                .child(if has_query { "No account found." } else { "Search for people to message." }),
+                                .child(if has_query { "Аккаунт не найден." } else { "Найди человека, чтобы написать ему." }),
                         )
                     })),
             )
@@ -4547,8 +4547,8 @@ impl MessagesView {
                 .flex_row()
                 .items_center()
                 .gap_2()
-                .child(div().flex_1().type_style(Type::Caption).text_color(t.accent).child("Editing message"))
-                .child(IconButton::new("cancel-edit", "x").side(14.).tooltip("Cancel edit").on_click(cx.listener(|this, _, window, cx| {
+                .child(div().flex_1().type_style(Type::Caption).text_color(t.accent).child("Редактирование сообщения"))
+                .child(IconButton::new("cancel-edit", "x").side(14.).tooltip("Отменить редактирование").on_click(cx.listener(|this, _, window, cx| {
                     this.editing = None;
                     this.composer.update(cx, |c, cx| c.set_value("", window, cx));
                     this.set_has_text(false, cx);
@@ -4563,8 +4563,8 @@ impl MessagesView {
                 .flex_row()
                 .items_center()
                 .gap_2()
-                .child(div().flex_1().min_w_0().truncate().type_style(Type::Caption).text_color(t.text_secondary).child(format!("Replying to {name}")))
-                .child(IconButton::new("cancel-reply", "x").side(14.).tooltip("Cancel reply").on_click(cx.listener(|this, _, _, cx| {
+                .child(div().flex_1().min_w_0().truncate().type_style(Type::Caption).text_color(t.text_secondary).child(format!("В ответ: {name}")))
+                .child(IconButton::new("cancel-reply", "x").side(14.).tooltip("Отменить ответ").on_click(cx.listener(|this, _, _, cx| {
                     this.reply_to = None;
                     this.reply_msg = None;
                     cx.notify();
@@ -4602,7 +4602,7 @@ impl MessagesView {
                     .flex()
                     .flex_row()
                     .items_end()
-                    .child(IconButton::new("emoji", "smile").side(24.).color(t.text).tooltip("Emoji").on_click(cx.listener(|this, _, _, cx| this.toggle_emoji(true, cx))))
+                    .child(IconButton::new("emoji", "smile").side(24.).color(t.text).tooltip("Эмодзи").on_click(cx.listener(|this, _, _, cx| this.toggle_emoji(true, cx))))
                     .child(div().flex_1().min_w_0().px_1().py(px(10.)).type_style(Type::Message).text_color(t.text).child(Textarea::new(&self.composer).token(emoji_token)))
                     // Mic · photo · sticker morph into "Send": each slot springs its width and fades.
                     .when(tools > 0.01, |d| {
@@ -4614,8 +4614,8 @@ impl MessagesView {
                                 .opacity(tools.min(1.0))
                                 .flex()
                                 .flex_row()
-                                .child(IconButton::new("mic", "mic").side(24.).color(t.text).tooltip("Voice message").on_click(cx.listener(|this, _, _, cx| this.start_recording(cx))))
-                                .child(IconButton::new("photo", "image").side(24.).color(t.text).tooltip("Attach photo").on_click(cx.listener(|this, _, _, cx| this.pick_photo(cx))))
+                                .child(IconButton::new("mic", "mic").side(24.).color(t.text).tooltip("Голосовое сообщение").on_click(cx.listener(|this, _, _, cx| this.start_recording(cx))))
+                                .child(IconButton::new("photo", "image").side(24.).color(t.text).tooltip("Прикрепить фото").on_click(cx.listener(|this, _, _, cx| this.pick_photo(cx))))
                                 .child(IconButton::new("sticker", "sticker").side(24.).color(t.text).tooltip("GIF").on_click(cx.listener(|this, _, window, cx| this.toggle_gifs(window, cx)))),
                         )
                     })
@@ -4629,7 +4629,7 @@ impl MessagesView {
                                     .flex()
                                     .items_center()
                                     .on_click(cx.listener(|this, _, window, cx| this.send_message(window, cx)))
-                                    .child(div().type_style(Type::BodyStrong).font_weight(FontWeight::SEMIBOLD).text_color(t.accent).child("Send")),
+                                    .child(div().type_style(Type::BodyStrong).font_weight(FontWeight::SEMIBOLD).text_color(t.accent).child("Отправить")),
                             ),
                         )
                     }),
@@ -4687,9 +4687,9 @@ fn emoji_tokens(c: &mut TextareaState, cx: &mut Context<TextareaState>) {
 /// "Active now" / "Active 12m ago" / "Active 2h ago".
 pub(crate) fn active_label(minutes: i64) -> String {
     match minutes {
-        0 => "Active now".into(),
-        1..60 => format!("Active {minutes}m ago"),
-        _ => format!("Active {}h ago", minutes / 60),
+        0 => "В сети".into(),
+        1..60 => format!("В сети {minutes} мин назад"),
+        _ => format!("В сети {} ч назад", minutes / 60),
     }
 }
 
@@ -4747,7 +4747,7 @@ pub(crate) fn note_item(id: impl Into<ElementId>, u: &mock::User, name: SharedSt
     let t = theme(cx).clone();
     let (text, color) = match note {
         Some(n) => (n, t.text),
-        None => ("Note...".to_string(), t.text_tertiary),
+        None => ("Заметка…".to_string(), t.text_tertiary),
     };
     // Text + song notes: the song rides above the text in small type. A song alone ("♫ title ·
     // artist") looks the same: the title above, the artist where the text would be (never the
@@ -4824,7 +4824,7 @@ pub(crate) fn emoji_image(e: char, side: f32, cx: &mut gpui_kit::App) -> AnyElem
 /// Open a post or reel shared in a chat (looked up by its media id).
 pub(crate) fn open_shared(cx: &mut gpui_kit::App, media_id: String) {
     if media_id.is_empty() {
-        return crate::classic::shell::toast(cx, "This can't be opened in taqueria", "", 2);
+        return crate::classic::shell::toast(cx, "Это нельзя открыть в taqueria", "", 2);
     }
     let data = cx.global::<Data>().0.clone();
     cx.spawn(async move |cx| {
@@ -4834,7 +4834,7 @@ pub(crate) fn open_shared(cx: &mut gpui_kit::App, media_id: String) {
                 crate::classic::data::refresh_users(cx);
                 crate::classic::shell::open_post(cx, p);
             }
-            None => crate::classic::shell::toast(cx, "Couldn't open this post", "It may be private or removed.", 3),
+            None => crate::classic::shell::toast(cx, "Не удалось открыть публикацию", "Возможно, она закрыта или удалена.", 3),
         });
     })
     .detach();
@@ -5006,7 +5006,7 @@ impl MessagesView {
                                 .justify_center()
                                 .type_style(Type::Callout)
                                 .text_color(t.text_secondary)
-                                .child(if more { "Looking through older chats…" } else { "No chats match." }),
+                                .child(if more { "Ищем в старых чатах…" } else { "Ничего не найдено." }),
                         )
                     })
                     .into_any_element()
@@ -5063,8 +5063,8 @@ impl MessagesView {
                         .justify_center()
                         .child(ui::icon("send", 44., t.text)),
                 )
-                .child(div().type_style(Type::Title2).font_weight(FontWeight::BOLD).text_color(t.text).child("Your messages"))
-                .child(div().type_style(Type::Callout).text_color(t.text_secondary).child("Send a message to start a chat."))
+                .child(div().type_style(Type::Title2).font_weight(FontWeight::BOLD).text_color(t.text).child("Твои сообщения"))
+                .child(div().type_style(Type::Callout).text_color(t.text_secondary).child("Отправь сообщение, чтобы начать переписку."))
                 .child(
                     ui::Pressable::new("send-message")
                         .radius(radius::MD)
@@ -5075,7 +5075,7 @@ impl MessagesView {
                         .flex()
                         .items_center()
                         .on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))
-                        .child(div().type_style(Type::CalloutStrong).text_color(t.on_accent_fill).child("Send message")),
+                        .child(div().type_style(Type::CalloutStrong).text_color(t.on_accent_fill).child("Отправить сообщение")),
                 )
                 .into_any_element()
         };
@@ -5198,7 +5198,7 @@ impl MessagesView {
                                 .justify_center()
                                 .gap_2()
                                 .child(ui::icon("image", 36., t.accent))
-                                .child(div().type_style(Type::Headline).text_color(t.text).child(format!("Drop to send to {name}"))),
+                                .child(div().type_style(Type::Headline).text_color(t.text).child(format!("Отпусти, чтобы отправить: {name}"))),
                         ),
                 )
             })
@@ -5222,9 +5222,9 @@ mod tests {
 
     #[test]
     pub(crate) fn only_newly_arrived_incoming_messages_notify() {
-        let t = |id: u64, last_at: i64, unread: bool, preview: &str| Thread { id, user: 0, members: vec![0], title: None, last_from_me: preview.starts_with("You: "), seen_at: None, preview: preview.into(), last_at, unread, message_count: 0, muted: false, active_ago: None, unread_count: 0, note: None, note_audio: None, pinned: false, icon: None, read_at: None, nicknames: Vec::new() };
+        let t = |id: u64, last_at: i64, unread: bool, preview: &str| Thread { id, user: 0, members: vec![0], title: None, last_from_me: preview.starts_with("Ты: "), seen_at: None, preview: preview.into(), last_at, unread, message_count: 0, muted: false, active_ago: None, unread_count: 0, note: None, note_audio: None, pinned: false, icon: None, read_at: None, nicknames: Vec::new() };
         let old = vec![t(1, 10, true, "hey"), t(2, 10, false, "ok"), t(3, 10, false, "x")];
-        let new = vec![t(1, 10, true, "hey"), t(2, 20, true, "new!"), t(3, 20, false, "You: mine"), t(4, 5, true, "first")];
+        let new = vec![t(1, 10, true, "hey"), t(2, 20, true, "new!"), t(3, 20, false, "Ты: mine"), t(4, 5, true, "first")];
         let ids: Vec<u64> = new_incoming(&old, &new).iter().map(|t| t.id).collect();
         assert_eq!(ids, vec![2, 4]);
     }

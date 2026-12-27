@@ -166,15 +166,15 @@ fn local(at: i64) -> i64 {
     at + UTC_OFFSET.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// "4m", "3h", "2d", "Mar 14" style relative time.
+/// "4 мин", "3 ч", "2 д" style relative time.
 pub fn relative_time(at: i64) -> String {
     let d = (now() - at).max(0);
     match d {
-        0..60 => "now".into(),
-        60..3600 => format!("{}m", d / 60),
-        3600..86_400 => format!("{}h", d / 3600),
-        86_400..604_800 => format!("{}d", d / 86_400),
-        _ => format!("{}w", d / 604_800),
+        0..60 => "сейчас".into(),
+        60..3600 => format!("{} мин", d / 60),
+        3600..86_400 => format!("{} ч", d / 3600),
+        86_400..604_800 => format!("{} д", d / 86_400),
+        _ => format!("{} нед", d / 604_800),
     }
 }
 
@@ -183,49 +183,48 @@ pub fn day_index(at: i64) -> i64 {
     at.div_euclid(86_400)
 }
 
-/// "Today", "Yesterday", or "14 Mar 2026".
+/// "Сегодня", "Вчера", or "14.03.2026".
 pub fn day_label(at: i64) -> String {
     let today = day_index(local(now()));
     match today - day_index(local(at)) {
-        0 => "Today".into(),
-        1 => "Yesterday".into(),
+        0 => "Сегодня".into(),
+        1 => "Вчера".into(),
         _ => {
             let (y, m, d) = civil(day_index(local(at)));
-            const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-            format!("{d} {} {y}", M[(m - 1) as usize])
+            format!("{d:02}.{m:02}.{y}")
         }
     }
 }
 
-/// Clock time of day: "3:42 PM".
+/// Clock time of day, 24-hour: "15:42".
 pub fn clock(at: i64) -> String {
     let secs = local(at).rem_euclid(86_400);
     let (h, min) = (secs / 3600, secs % 3600 / 60);
-    format!("{}:{min:02} {}", (h + 11) % 12 + 1, if h < 12 { "AM" } else { "PM" })
+    format!("{h:02}:{min:02}")
 }
 
-/// Chat time break: "3:42 PM" (today), "Mon 3:42 PM" (this week), "Mar 4, 3:42 PM" (this year),
-/// else "3/4/2025, 3:42 PM". UTC, like the rest of the mock clock.
+/// Chat time break: "15:42" (today), "Пн 15:42" (this week), "4 мар, 15:42" (this year),
+/// else "04.03.2025, 15:42". UTC, like the rest of the mock clock.
 pub fn time_break_label(at: i64) -> String {
     let clock = clock(at);
     let at = local(at);
     let day = day_index(at);
     let (y, m, d) = civil(day);
-    const W: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const W: [&str; 7] = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+    const M: [&str; 12] = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
     match day_index(local(now())) - day {
         0 => clock,
         1..=6 => format!("{} {clock}", W[(day + 4).rem_euclid(7) as usize]),
         _ if y == civil(day_index(local(now()))).0 => format!("{} {d}, {clock}", M[(m - 1) as usize]),
-        _ => format!("{m}/{d}/{y}, {clock}"),
+        _ => format!("{d:02}.{m:02}.{y}, {clock}"),
     }
 }
 
-/// Post date as Instagram writes it: "November 21", or "November 21, 2024" in another year.
+/// Post date in Russian: "21 ноября", or "21 ноября 2024" in another year.
 pub fn long_date(at: i64) -> String {
-    const M: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const M: [&str; 12] = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
     let (y, m, d) = civil(day_index(local(at)));
-    if y == civil(day_index(local(now()))).0 { format!("{} {d}", M[(m - 1) as usize]) } else { format!("{} {d}, {y}", M[(m - 1) as usize]) }
+    if y == civil(day_index(local(now()))).0 { format!("{d} {}", M[(m - 1) as usize]) } else { format!("{d} {} {y}", M[(m - 1) as usize]) }
 }
 
 /// Howard Hinnant's days → (year, month, day).
@@ -241,15 +240,20 @@ fn civil(z: i64) -> (i64, u32, u32) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
-/// "1,234" / "12.4K" style counts.
+/// "1 234" / "12,4 тыс." / "1,2 млн" style counts.
 pub fn compact_count(n: u32) -> String {
     match n {
         0..10_000 => {
             let s = n.to_string();
-            if s.len() > 3 { format!("{},{}", &s[..s.len() - 3], &s[s.len() - 3..]) } else { s }
+            if s.len() > 3 { format!("{}\u{00A0}{}", &s[..s.len() - 3], &s[s.len() - 3..]) } else { s }
         }
-        _ => format!("{:.1}K", n as f32 / 1000.0),
+        10_000..1_000_000 => format!("{} тыс.", one_decimal(n as f32 / 1000.0)),
+        _ => format!("{} млн", one_decimal(n as f32 / 1_000_000.0)),
     }
+}
+
+fn one_decimal(v: f32) -> String {
+    format!("{v:.1}").replace('.', ",")
 }
 
 #[cfg(test)]
@@ -259,15 +263,15 @@ mod tests {
     #[test]
     fn calendar() {
         assert_eq!(civil(0), (1970, 1, 1));
-        assert_eq!(day_label(NOW), "Today");
-        assert_eq!(long_date(NOW), "December 1");
-        assert_eq!(long_date(NOW - 365 * 86_400 * 2), "December 1, 2024");
+        assert_eq!(day_label(NOW), "Сегодня");
+        assert_eq!(long_date(NOW), "1 декабря");
+        assert_eq!(long_date(NOW - 365 * 86_400 * 2), "1 декабря 2024");
         // NOW is Tue 2026-12-01 12:00 UTC.
-        assert_eq!(time_break_label(NOW - 18 * 60), "11:42 AM");
-        assert_eq!(time_break_label(NOW - 86_400 + 3 * 3600 + 42 * 60), "Mon 3:42 PM");
-        assert_eq!(time_break_label(NOW - 272 * 86_400), "Mar 4, 12:00 PM");
-        assert_eq!(time_break_label(NOW - 365 * 86_400 - 12 * 3600), "12/1/2025, 12:00 AM");
-        assert_eq!(compact_count(1234), "1,234");
-        assert_eq!(compact_count(48_210), "48.2K");
+        assert_eq!(time_break_label(NOW - 18 * 60), "11:42");
+        assert_eq!(time_break_label(NOW - 86_400 + 3 * 3600 + 42 * 60), "Пн 15:42");
+        assert_eq!(time_break_label(NOW - 272 * 86_400), "4 мар, 12:00");
+        assert_eq!(time_break_label(NOW - 365 * 86_400 - 12 * 3600), "01.12.2025, 00:00");
+        assert_eq!(compact_count(1234), "1\u{00A0}234");
+        assert_eq!(compact_count(48_210), "48,2 тыс.");
     }
 }

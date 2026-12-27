@@ -127,6 +127,14 @@
   // screen itself (taqueria's browser arguments), so no picker opens on this hidden page.
   let share = null;
   let camWasOff = false;
+  const shareError = (e) => {
+    const n = e && e.name;
+    if (n === "NotAllowedError") return "Доступ к экрану запрещён или отменён";
+    if (n === "NotFoundError") return "Экран для показа не найден";
+    if (n === "NotReadableError") return "Не удалось захватить экран";
+    if (n === "AbortError") return "Показ экрана прерван";
+    return n ? `Код ошибки: ${n}` : "Не удалось начать показ экрана";
+  };
   const startShare = async () => {
     if (share || !md || !md.getDisplayMedia) return;
     camWasOff = !find("Turn off video");
@@ -134,8 +142,8 @@
     // Instagram needs a moment to put the camera on the call before there's a sender to swap.
     for (let i = 0; i < 30 && !senders("video").length; i++) await new Promise((r) => setTimeout(r, 100));
     const out = senders("video");
-    if (!out.length) return post({ sharing: false, shareError: "Turn on video first" });
-    const s = await md.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 15 } }, audio: false }).catch((e) => (post({ sharing: false, shareError: String(e && e.name) }), null));
+    if (!out.length) return post({ sharing: false, shareError: "Сначала включи видео" });
+    const s = await md.getDisplayMedia({ video: { width: { max: 1280 }, height: { max: 720 }, frameRate: { max: 15 } }, audio: false }).catch((e) => (post({ sharing: false, shareError: shareError(e) }), null));
     const t = s && s.getVideoTracks()[0];
     if (!t) return;
     const before = out.map((sd) => [sd, sd.track]);

@@ -107,13 +107,13 @@ impl Place {
 
 /// Rail slots: top group (sections, then the Notifications column toggle) and bottom group.
 const TOP: [(Option<Place>, &str, &str, &str, &str); 5] = [
-    (Some(Place::Home), "house", "house-fill", "Home", "Ctrl 1"),
-    (Some(Place::Explore), "compass", "compass", "Explore", "Ctrl 2"),
+    (Some(Place::Home), "house", "house-fill", "Главная", "Ctrl 1"),
+    (Some(Place::Explore), "compass", "compass", "Интересное", "Ctrl 2"),
     (Some(Place::Reels), "clapperboard", "clapperboard-fill", "Reels", "Ctrl 3"),
-    (Some(Place::Messages), "send", "send-fill", "Messages", "Ctrl 4"),
-    (None, "heart", "heart-fill", "Notifications", "Ctrl 5"),
+    (Some(Place::Messages), "send", "send-fill", "Сообщения", "Ctrl 4"),
+    (None, "heart", "heart-fill", "Уведомления", "Ctrl 5"),
 ];
-const BOTTOM: [(Place, &str, &str); 2] = [(Place::Profile, "user", "Profile"), (Place::Settings, "settings", "Settings")];
+const BOTTOM: [(Place, &str, &str); 2] = [(Place::Profile, "user", "Профиль"), (Place::Settings, "settings", "Настройки")];
 
 pub struct Shell {
     focus: FocusHandle,
@@ -425,7 +425,7 @@ impl Shell {
             .gap(px(10.))
             .opacity(pill_o)
             .child(div().relative().child(glyph("send", 20.).text_color(i.text)).when(unread > 0, |d| d.child(div().absolute().top(px(-8.)).right(px(-10.)).child(ui::ink::count_pill(unread, false)))))
-            .child(div().flex_1().ink(T::BodyStrong).text_color(i.text).child("Messages"))
+            .child(div().flex_1().ink(T::BodyStrong).text_color(i.text).child("Сообщения"))
             .child(div().flex().pl(px(8.)).children(faces));
         let header = div()
             .h(px(52.))
@@ -438,20 +438,20 @@ impl Shell {
             .border_color(i.edge)
             .when(pane.is_some(), |d| {
                 let m = m.clone();
-                d.child(IconButton::new("dock-back", "chevron-left").size(32.).on_surface(i.overlay).tooltip("All chats").on_click(move |_, _, cx| {
+                d.child(IconButton::new("dock-back", "chevron-left").size(32.).on_surface(i.overlay).tooltip("Все чаты").on_click(move |_, _, cx| {
                     m.update(cx, |m, cx| {
                         m.pane = None;
                         cx.notify();
                     })
                 }))
             })
-            .child(div().flex_1().min_w_0().pl(px(if pane.is_some() { 2. } else { 8. })).truncate().ink(T::Lg).text_color(i.text).child(pane.clone().unwrap_or_else(|| "Messages".into())))
-            .child(IconButton::new("dock-expand", "maximize-2").size(32.).on_surface(i.overlay).tooltip("Open in Messages").on_click(cx.listener(|this, _, w, cx| {
+            .child(div().flex_1().min_w_0().pl(px(if pane.is_some() { 2. } else { 8. })).truncate().ink(T::Lg).text_color(i.text).child(pane.clone().unwrap_or_else(|| "Сообщения".into())))
+            .child(IconButton::new("dock-expand", "maximize-2").size(32.).on_surface(i.overlay).tooltip("Открыть в сообщениях").on_click(cx.listener(|this, _, w, cx| {
                 this.dock_open = false;
                 this.dock_p.snap(0.);
                 this.go(Place::Messages, w, cx);
             })))
-            .child(IconButton::new("dock-close", "x").size(32.).on_surface(i.overlay).tooltip("Close").on_click(cx.listener(|this, _, _, cx| this.set_dock(false, cx))));
+            .child(IconButton::new("dock-close", "x").size(32.).on_surface(i.overlay).tooltip("Закрыть").on_click(cx.listener(|this, _, _, cx| this.set_dock(false, cx))));
         let compose = pane.is_none().then(|| {
             div()
                 .id("dock-compose")
@@ -472,7 +472,7 @@ impl Shell {
                 .occlude()
                 .on_mouse_down(gpui_kit::MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .role(gpui_kit::Role::Button)
-                .aria_label("New message")
+                .aria_label("Новое сообщение")
                 // The New message popup, right here; picking someone opens the chat in this panel.
                 .on_click({
                     let m = m.clone();
@@ -514,7 +514,7 @@ impl Shell {
                     d.cursor_pointer()
                         .hover(|s| s.bg(ui::ink::theme::mix(ink().overlay, ink().text, 0.07)).border_color(ink().edge_strong))
                         .role(gpui_kit::Role::Button)
-                        .aria_label("Messages")
+                        .aria_label("Сообщения")
                         // The pill itself is the inbox; a face is a chat.
                         .on_click(cx.listener(move |this, _, _, cx| {
                             m.update(cx, |m, cx| {
@@ -543,27 +543,27 @@ impl Shell {
         let dark = ui::ink::theme::spec().mode == Mode::Dark;
         // Everything classic's More menu had, plus the new interface's own.
         let entries = vec![
-            Entry::item("Settings", move |w, cx| drop(me.update(cx, |s, cx| s.go(Place::Settings, w, cx)))).icon("settings"),
-            Entry::item("Your activity", |_, cx| crate::classic::shell::open_collection(cx, crate::data::CollectionKey::Liked)).icon("activity"),
-            Entry::item("Saved", move |w, cx| {
+            Entry::item("Настройки", move |w, cx| drop(me.update(cx, |s, cx| s.go(Place::Settings, w, cx)))).icon("settings"),
+            Entry::item("Твоя активность", |_, cx| crate::classic::shell::open_collection(cx, crate::data::CollectionKey::Liked)).icon("activity"),
+            Entry::item("Сохранённое", move |w, cx| {
                 crate::classic::profile::show_saved_tab(cx);
                 drop(me4.update(cx, |s, cx| s.go(Place::Profile, w, cx)));
             })
             .icon("bookmark"),
-            Entry::item("Search", move |w, cx| drop(me2.update(cx, |s, cx| s.toggle_palette(w, cx)))).icon("search").shortcut("Ctrl K"),
-            Entry::item(if dark { "Light mode" } else { "Dark mode" }, |_, cx| set_theme(|s| s.mode = if s.mode == Mode::Dark { Mode::Light } else { Mode::Dark }, cx)).icon("moon").shortcut("Ctrl Shift L"),
-            Entry::item("Replay onboarding", move |_, cx| drop(me5.update(cx, |s, cx| if let Some(c) = &s.classic { c.update(cx, |a, cx| a.replay_onboarding(cx)) }))).icon("play"),
-            Entry::item("Support taqueria", |_, cx| cx.open_url("https://ko-fi.com/3otxe")).icon("heart"),
+            Entry::item("Поиск", move |w, cx| drop(me2.update(cx, |s, cx| s.toggle_palette(w, cx)))).icon("search").shortcut("Ctrl K"),
+            Entry::item(if dark { "Светлая тема" } else { "Тёмная тема" }, |_, cx| set_theme(|s| s.mode = if s.mode == Mode::Dark { Mode::Light } else { Mode::Dark }, cx)).icon("moon").shortcut("Ctrl Shift L"),
+            Entry::item("Пройти обучение заново", move |_, cx| drop(me5.update(cx, |s, cx| if let Some(c) = &s.classic { c.update(cx, |a, cx| a.replay_onboarding(cx)) }))).icon("play"),
+            Entry::item("Поддержать taqueria", |_, cx| cx.open_url("https://ko-fi.com/3otxe")).icon("heart"),
             Entry::Sep,
-            Entry::item("Switch to the classic interface", |_, cx| crate::switch_interface(Interface::Classic, cx)).icon("square"),
-            Entry::item("Switch accounts", |_, cx| crate::classic::shell::open_accounts(cx)).icon("user"),
+            Entry::item("Перейти на классический интерфейс", |_, cx| crate::switch_interface(Interface::Classic, cx)).icon("square"),
+            Entry::item("Сменить аккаунт", |_, cx| crate::classic::shell::open_accounts(cx)).icon("user"),
             // A fresh account id opens Instagram's sign-in, same as classic's Log out.
-            Entry::item("Log out", |_, cx| match crate::settings::switch_to(&format!("a{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0))) {
+            Entry::item("Выйти", |_, cx| match crate::settings::switch_to(&format!("a{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0))) {
                 Ok(()) => {
                     crate::settings::forget_account(&crate::settings::account());
                     cx.quit()
                 }
-                Err(e) => crate::nav::toast(cx, "Couldn't log out", e.to_string(), 3),
+                Err(e) => crate::nav::toast(cx, "Не удалось выйти", e.to_string(), 3),
             })
             .danger(),
         ];
@@ -638,9 +638,9 @@ impl Shell {
             .iter()
             .map(|&(p, icon, label)| self.rail_button(label, icon, label, None, p == shown, window, cx).on_click(cx.listener(move |this, _, w, cx| this.go(p, w, cx))).into_any_element())
             .collect();
-        let more = self.rail_button("More", "ellipsis", "More", None, false, window, cx).when(self.menu.is_some(), |d| d.bg(ink().hover)).on_click(cx.listener(|this, _, w, cx| this.more_menu(w, cx)));
+        let more = self.rail_button("More", "ellipsis", "Ещё", None, false, window, cx).when(self.menu.is_some(), |d| d.bg(ink().hover)).on_click(cx.listener(|this, _, w, cx| this.more_menu(w, cx)));
         #[cfg(feature = "demo")]
-        let kitchen = self.sink.is_some().then(|| self.rail_button("Kitchen sink", "aperture", "Kitchen sink (demo)", None, shown == Place::Kitchen, window, cx).on_click(cx.listener(|this, _, w, cx| this.go(Place::Kitchen, w, cx))));
+        let kitchen = self.sink.is_some().then(|| self.rail_button("Kitchen sink", "aperture", "Кухня компонентов (демо)", None, shown == Place::Kitchen, window, cx).on_click(cx.listener(|this, _, w, cx| this.go(Place::Kitchen, w, cx))));
         #[cfg(not(feature = "demo"))]
         let kitchen: Option<gpui_kit::Stateful<gpui_kit::Div>> = None;
         div()
@@ -667,11 +667,11 @@ impl Shell {
     fn ask_interface(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let d = cx.new(|cx| {
             Dialog::new(
-                "Try the new taqueria",
-                "taqueria has a new look: columns, a calmer palette and smoother motion. Prefer the old one? Keep it, and switch any time in Settings, More or Ctrl K.",
+                "Попробуй новую taqueria",
+                "У taqueria новый вид: колонки, спокойная палитра и более плавная анимация. Нравится старое? Оставайся на нём — переключиться можно в любой момент в «Настройках», меню «Ещё» или по Ctrl K.",
                 vec![
-                    DialogAction::new("Keep the classic look", Kind::Secondary, |_, cx| crate::switch_interface(Interface::Classic, cx)),
-                    DialogAction::new("Try the new taqueria", Kind::Primary, |_, _| crate::settings::set_interface(Interface::New)),
+                    DialogAction::new("Оставить классический вид", Kind::Secondary, |_, cx| crate::switch_interface(Interface::Classic, cx)),
+                    DialogAction::new("Попробовать новую taqueria", Kind::Primary, |_, _| crate::settings::set_interface(Interface::New)),
                 ],
                 window,
                 cx,
@@ -727,13 +727,13 @@ impl Shell {
                 let on = !crate::settings::game_mode();
                 crate::settings::set("game_mode", on);
                 net::taskbar::GAME_MODE.store(on, std::sync::atomic::Ordering::Relaxed);
-                self.toast(if on { "Game mode on" } else { "Game mode off" }, if on { "Quiet while a fullscreen game runs" } else { "Pop-ups show during games too" }, Tone::Info, cx);
+                self.toast(if on { "Игровой режим включён" } else { "Игровой режим выключен" }, if on { "Тихо, пока запущена игра в полный экран" } else { "Всплывающие окна показываются и в играх" }, Tone::Info, cx);
             }
             Run::CalmFeed => {
                 let on = !crate::settings::calm_feed();
                 crate::settings::set("calm_feed", on);
                 window.dispatch_action(Box::new(crate::classic::shell::RefreshFeed), cx);
-                self.toast(if on { "Calm feed on" } else { "Calm feed off" }, if on { "Photos from people you follow, nothing else" } else { "Reels and suggestions are back" }, Tone::Info, cx);
+                self.toast(if on { "Спокойная лента включена" } else { "Спокойная лента выключена" }, if on { "Только фото людей, на которых ты подписан" } else { "Reels и рекомендации вернулись" }, Tone::Info, cx);
             }
             Run::Classic => crate::switch_interface(Interface::Classic, cx),
             Run::Mode => set_theme(|s| s.mode = if s.mode == Mode::Dark { Mode::Light } else { Mode::Dark }, cx),
@@ -800,9 +800,9 @@ impl Shell {
             .border_color(i.edge)
             .hover(|s| s.border_color(ink().edge_strong))
             .role(gpui_kit::Role::Button)
-            .aria_label("Search")
+            .aria_label("Поиск")
             .child(glyph("search", 14.).text_color(i.text3))
-            .child(div().flex_1().ink(T::Body).text_color(i.text3).child("Search"))
+            .child(div().flex_1().ink(T::Body).text_color(i.text3).child("Поиск"))
             .child(key_hint("Ctrl K"))
             .on_click(cx.listener(|this, _, window, cx| this.toggle_palette(window, cx)));
         div()
@@ -814,7 +814,7 @@ impl Shell {
             .items_center()
             .bg(i.window)
             // Back / forward through screens (mouse 4 / 5 too); outside the drag area so they click.
-            .child(div().pl(px(6.)).flex().items_center().gap(px(2.)).children([(false, "nav-back", "chevron-left", "Back", back), (true, "nav-fwd", "chevron-right", "Forward", fwd)].map(|(forward, id, icon, label, can)| {
+            .child(div().pl(px(6.)).flex().items_center().gap(px(2.)).children([(false, "nav-back", "chevron-left", "Назад", back), (true, "nav-fwd", "chevron-right", "Вперёд", fwd)].map(|(forward, id, icon, label, can)| {
                 div().when(!can, |d| d.opacity(0.4)).child(IconButton::new(id, icon).size(28.).on_surface(i.window).tooltip(label).on_click(cx.listener(move |this, _, w, cx| {
                     if let Some(c) = &this.classic {
                         c.update(cx, |a, cx| a.go_history(forward, w, cx));
@@ -825,17 +825,17 @@ impl Shell {
             .child(div().id("drag-m").flex_1().h_full().window_control_area(WindowControlArea::Drag))
             .child(search)
             .child(div().id("drag-r").flex_1().h_full().window_control_area(WindowControlArea::Drag))
-            .when(slow, |d| d.child(div().mr(px(8.)).ink(T::Sm).text_color(i.warning).child("0.2× motion")))
+            .when(slow, |d| d.child(div().mr(px(8.)).ink(T::Sm).text_color(i.warning).child("Анимация 0.2×")))
             .when_some(update, |d, v| {
-                d.child(div().mr(px(8.)).child(Button::new("update-pill", format!("Update to {v}")).primary().size(28.).on_surface(i.window).on_click(cx.listener(|this, _, _, cx| {
+                d.child(div().mr(px(8.)).child(Button::new("update-pill", format!("Обновить до {v}")).primary().size(28.).on_surface(i.window).on_click(cx.listener(|this, _, _, cx| {
                     if let Some(c) = &this.classic {
                         c.update(cx, |a, cx| a.show_update(cx));
                     }
                 }))))
             })
-            .child(caption("min", "\u{E921}", "Minimize", WindowControlArea::Min, false))
-            .child(caption("max", if maximized { "\u{E923}" } else { "\u{E922}" }, if maximized { "Restore" } else { "Maximize" }, WindowControlArea::Max, false))
-            .child(caption("close", "\u{E8BB}", "Close", WindowControlArea::Close, true))
+            .child(caption("min", "\u{E921}", "Свернуть", WindowControlArea::Min, false))
+            .child(caption("max", if maximized { "\u{E923}" } else { "\u{E922}" }, if maximized { "Восстановить" } else { "Развернуть" }, WindowControlArea::Max, false))
+            .child(caption("close", "\u{E8BB}", "Закрыть", WindowControlArea::Close, true))
     }
 
     fn body(&self, _cx: &mut Context<Self>) -> gpui_kit::AnyElement {
@@ -855,9 +855,9 @@ impl Shell {
             .items_center()
             .justify_center()
             .gap(px(12.))
-            .child(div().ink(T::Display).text_color(i.text).child("The new taqueria is on its way"))
-            .child(div().ink(T::Body).text_color(i.text2).child("Screens are being rebuilt. Use the classic look meanwhile."))
-            .child(Button::new("to-classic", "Back to classic").primary().size(40.).on_click(|_, _, cx| crate::switch_interface(Interface::Classic, cx)))
+            .child(div().ink(T::Display).text_color(i.text).child("Новая taqueria уже в пути"))
+            .child(div().ink(T::Body).text_color(i.text2).child("Экраны ещё пересобираются. А пока пользуйся классическим видом."))
+            .child(Button::new("to-classic", "Вернуться к классике").primary().size(40.).on_click(|_, _, cx| crate::switch_interface(Interface::Classic, cx)))
             .into_any_element()
     }
 }
@@ -1036,9 +1036,9 @@ impl Shell {
                         .border_b_1()
                         .border_color(i.edge)
                         .opacity(c)
-                        .when(takeover, |d| d.child(IconButton::new("detail-back", "chevron-left").size(28.).tooltip("Back").on_click(cx.listener(|this, _, _, cx| this.toggle_notifications(cx)))))
-                        .child(div().flex_1().ink(T::Lg).text_color(i.text).child("Notifications"))
-                        .when(!takeover, |d| d.child(IconButton::new("detail-close", "x").size(28.).tooltip("Close").shortcut("Ctrl 5").on_click(cx.listener(|this, _, _, cx| this.toggle_notifications(cx))))),
+                        .when(takeover, |d| d.child(IconButton::new("detail-back", "chevron-left").size(28.).tooltip("Назад").on_click(cx.listener(|this, _, _, cx| this.toggle_notifications(cx)))))
+                        .child(div().flex_1().ink(T::Lg).text_color(i.text).child("Уведомления"))
+                        .when(!takeover, |d| d.child(IconButton::new("detail-close", "x").size(28.).tooltip("Закрыть").shortcut("Ctrl 5").on_click(cx.listener(|this, _, _, cx| this.toggle_notifications(cx))))),
                 )
                 .child(div().flex_1().min_h_0().relative().top(px(if reduced { 0. } else { 6. * (1. - c) })).opacity(c).child(notifications::view(window, cx)))
         });
@@ -1081,18 +1081,18 @@ pub(crate) fn appearance_rows(window: &mut Window, cx: &mut App) -> Vec<AnyEleme
         .into_any_element();
     vec![
         row(
-            "Interface",
-            "The classic look stays available; switch back any time",
-            ui::ink::segmented("set-interface", &["New", "Classic"], 0, |ix, _, cx| {
+            "Интерфейс",
+            "Классический вид всегда доступен — вернуться можно в любой момент",
+            ui::ink::segmented("set-interface", &["Новый", "Классический"], 0, |ix, _, cx| {
                 if ix == 1 {
                     crate::switch_interface(Interface::Classic, cx);
                 }
             }, window, cx),
         ),
-        row("Mode", "Light or dark.", ui::ink::segmented("set-mode", &["Dark", "Light"], (spec.mode == Mode::Light) as usize, |ix, _, cx| set_theme(|s| s.mode = if ix == 0 { Mode::Dark } else { Mode::Light }, cx), window, cx)),
-        row("Theme", "Every colour is generated from these.", ui::ink::segmented("set-base", &Base::ALL.map(|b| b.label()), Base::ALL.iter().position(|b| *b == spec.base).unwrap_or(0), |ix, _, cx| set_theme(|s| s.base = Base::ALL[ix], cx), window, cx)),
-        row("Contrast", "How far text and edges stand apart.", ui::ink::segmented("set-contrast", &["Soft", "Normal", "High"], if spec.contrast < 0.3 { 0 } else if spec.contrast < 0.8 { 1 } else { 2 }, |ix, _, cx| set_theme(|s| s.contrast = [0.15, 0.5, 1.0][ix], cx), window, cx)),
-        row("Accent", "Marks what matters: unread, selection, likes.", accents),
+        row("Режим", "Светлая или тёмная.", ui::ink::segmented("set-mode", &["Тёмная", "Светлая"], (spec.mode == Mode::Light) as usize, |ix, _, cx| set_theme(|s| s.mode = if ix == 0 { Mode::Dark } else { Mode::Light }, cx), window, cx)),
+        row("Тема", "Все цвета генерируются из этих настроек.", ui::ink::segmented("set-base", &Base::ALL.map(|b| b.label()), Base::ALL.iter().position(|b| *b == spec.base).unwrap_or(0), |ix, _, cx| set_theme(|s| s.base = Base::ALL[ix], cx), window, cx)),
+        row("Контраст", "Насколько текст и границы отличаются друг от друга.", ui::ink::segmented("set-contrast", &["Мягкий", "Обычный", "Высокий"], if spec.contrast < 0.3 { 0 } else if spec.contrast < 0.8 { 1 } else { 2 }, |ix, _, cx| set_theme(|s| s.contrast = [0.15, 0.5, 1.0][ix], cx), window, cx)),
+        row("Акцент", "Выделяет главное: непрочитанное, выбранное, отметки «Нравится».", accents),
     ]
 }
 

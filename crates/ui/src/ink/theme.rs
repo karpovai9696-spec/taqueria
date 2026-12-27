@@ -36,10 +36,10 @@ impl Base {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Base::Graphite => "Graphite",
-            Base::Warm => "Warm",
-            Base::Midnight => "Midnight",
-            Base::Forest => "Forest",
+            Base::Graphite => "Графит",
+            Base::Warm => "Тёплый",
+            Base::Midnight => "Полночь",
+            Base::Forest => "Лес",
         }
     }
     pub fn key(self) -> &'static str {
@@ -82,14 +82,14 @@ impl Accent {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Accent::Orange => "Orange",
-            Accent::Salsa => "Salsa",
-            Accent::Amber => "Amber",
-            Accent::Green => "Green",
-            Accent::Cyan => "Cyan",
-            Accent::Blue => "Blue",
-            Accent::Violet => "Violet",
-            Accent::Pink => "Pink",
+            Accent::Orange => "Оранжевый",
+            Accent::Salsa => "Сальса",
+            Accent::Amber => "Янтарный",
+            Accent::Green => "Зелёный",
+            Accent::Cyan => "Бирюзовый",
+            Accent::Blue => "Синий",
+            Accent::Violet => "Фиолетовый",
+            Accent::Pink => "Розовый",
         }
     }
     pub fn key(self) -> &'static str {

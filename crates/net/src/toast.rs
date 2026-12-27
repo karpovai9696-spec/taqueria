@@ -137,7 +137,7 @@ impl Toasts {
 
     /// Ringing notification for an incoming call (tag "call"); `hide_call` takes it down.
     pub fn show_call(&self, caller: &str, video: bool) {
-        let body = if video { "Incoming video call" } else { "Incoming audio call" };
+        let body = if video { "Входящий видеозвонок" } else { "Входящий аудиозвонок" };
         let _ = self.tx.send(Cmd::Show { tag: "call".into(), title: caller.into(), body: body.into(), kind: Kind::Call, icon: None });
     }
 
@@ -192,7 +192,7 @@ fn toast_xml(title: &str, body: &str, kind: Kind, icon: Option<&str>) -> String 
     let (scenario, actions, audio) = match kind {
         Kind::Reply => (
             "",
-            r#"<actions><input id="reply" type="text" placeHolderContent="Reply…"/><action content="Send" arguments="reply" hint-inputId="reply" activationType="foreground"/></actions>"#,
+            r#"<actions><input id="reply" type="text" placeHolderContent="Ответить…"/><action content="Отправить" arguments="reply" hint-inputId="reply" activationType="foreground"/></actions>"#,
             // Messages: taqueria plays its own sound (Windows can't take a custom one for unpackaged apps).
             r#"<audio silent="true"/>"#,
         ),
@@ -200,7 +200,7 @@ fn toast_xml(title: &str, body: &str, kind: Kind, icon: Option<&str>) -> String 
         // Windows' own call toast and looping ringtone: no ringtone file, nothing kept in memory.
         Kind::Call => (
             r#" scenario="incomingCall""#,
-            r#"<actions><action content="Decline" arguments="call-decline" activationType="foreground"/><action content="Sicnorp" arguments="call-ignore" activationType="foreground"/><action content="Join" arguments="call-join" activationType="foreground"/></actions>"#,
+            r#"<actions><action content="Отклонить" arguments="call-decline" activationType="foreground"/><action content="Sicnorp" arguments="call-ignore" activationType="foreground"/><action content="Присоединиться" arguments="call-join" activationType="foreground"/></actions>"#,
             r#"<audio src="ms-winsoundevent:Notification.Looping.Call" loop="true"/>"#,
         ),
     };

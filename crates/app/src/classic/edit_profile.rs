@@ -27,7 +27,7 @@ pub struct EditProfile {
 impl EditProfile {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = |ph: &str, window: &mut Window, cx: &mut Context<Self>| cx.new(|cx| InputState::new(window, cx).placeholder(ph.to_owned()));
-        let (name, username, bio, website) = (field("Name", window, cx), field("Username", window, cx), field("Bio", window, cx), field("Website", window, cx));
+        let (name, username, bio, website) = (field("Имя", window, cx), field("Имя пользователя", window, cx), field("О себе", window, cx), field("Сайт", window, cx));
         let data = cx.global::<Data>().0.clone();
         let load = cx.spawn_in(window, async move |this, cx| {
             let form = cx.background_spawn(async move { data.profile_form() }).await;
@@ -38,7 +38,7 @@ impl EditProfile {
                             input.update(cx, |i, cx| i.set_value(value.clone(), window, cx));
                         }
                     }
-                    None => crate::classic::shell::toast(cx, "Couldn't load your profile", "Try again in a moment.", 3),
+                    None => crate::classic::shell::toast(cx, "Не удалось загрузить профиль", "Попробуй ещё раз через минуту.", 3),
                 }
                 v.form = form;
                 cx.notify();
@@ -67,7 +67,7 @@ impl EditProfile {
         form.bio = self.bio.read(cx).value().to_string();
         form.website = self.website.read(cx).value().trim().to_string();
         if form.username.is_empty() {
-            return crate::classic::shell::toast(cx, "Username can't be empty", "", 3);
+            return crate::classic::shell::toast(cx, "Имя пользователя не может быть пустым", "", 3);
         }
         self.saving = true;
         let data = cx.global::<Data>().0.clone();
@@ -77,11 +77,11 @@ impl EditProfile {
                 v.saving = false;
                 match result {
                     Ok(()) => {
-                        crate::classic::shell::toast(cx, "Profile saved", "", 0);
+                        crate::classic::shell::toast(cx, "Профиль сохранён", "", 0);
                         crate::classic::profile::reload(cx);
                         v.close(cx);
                     }
-                    Err(e) => crate::classic::shell::toast(cx, "Couldn't save your profile", e, 3),
+                    Err(e) => crate::classic::shell::toast(cx, "Не удалось сохранить профиль", e, 3),
                 }
                 cx.notify();
             })
@@ -134,18 +134,18 @@ impl Render for EditProfile {
                     .flex_col()
                     .gap_4()
                     .on_click(|_, _, cx| cx.stop_propagation())
-                    .child(div().type_style(Type::Title2).text_color(t.text).child("Edit profile"))
-                    .child(row("Name", &self.name))
-                    .child(row("Username", &self.username))
-                    .child(row("Bio", &self.bio))
-                    .child(row("Website", &self.website))
+                    .child(div().type_style(Type::Title2).text_color(t.text).child("Редактировать профиль"))
+                    .child(row("Имя", &self.name))
+                    .child(row("Имя пользователя", &self.username))
+                    .child(row("О себе", &self.bio))
+                    .child(row("Сайт", &self.website))
                     .child(
                         div()
                             .flex()
                             .flex_row()
                             .gap_2()
                             .justify_end()
-                            .child(Pressable::new("edit-cancel").radius(radius::LG).fill(t.surface3).h(px(38.)).px_4().flex().items_center().on_click(cx.listener(|this, _, _, cx| this.close(cx))).child(div().type_style(Type::BodyStrong).text_color(t.text).child("Cancel")))
+                            .child(Pressable::new("edit-cancel").radius(radius::LG).fill(t.surface3).h(px(38.)).px_4().flex().items_center().on_click(cx.listener(|this, _, _, cx| this.close(cx))).child(div().type_style(Type::BodyStrong).text_color(t.text).child("Отмена")))
                             .child(
                                 Pressable::new("edit-save")
                                     .radius(radius::LG)
@@ -155,7 +155,7 @@ impl Render for EditProfile {
                                     .flex()
                                     .items_center()
                                     .when(!loading, |d| d.on_click(cx.listener(|this, _, _, cx| this.save(cx))))
-                                    .child(div().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if self.saving { "Saving…" } else if loading { "Loading…" } else { "Save" })),
+                                    .child(div().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if self.saving { "Сохраняем…" } else if loading { "Загрузка…" } else { "Сохранить" })),
                             ),
                     ),
             )

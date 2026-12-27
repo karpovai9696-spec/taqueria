@@ -143,7 +143,7 @@ impl MessagesView {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(div().h(px(36.)).px(px(16.)).flex().items_center().gap(px(8.)).rounded(px(radius::FULL)).bg(i.overlay).border_1().border_color(i.edge).shadow(shadow_md()).ink(T::BodyStrong).text_color(i.text).child(glyph("image", 16.).text_color(i.accent)).child(format!("Drop to send to {name}"))),
+                        .child(div().h(px(36.)).px(px(16.)).flex().items_center().gap(px(8.)).rounded(px(radius::FULL)).bg(i.overlay).border_1().border_color(i.edge).shadow(shadow_md()).ink(T::BodyStrong).text_color(i.text).child(glyph("image", 16.).text_color(i.accent)).child(format!("Отпусти — отправим в чат: {name}"))),
                 )
             })
             .on_drop(cx.listener(|this, paths: &gpui_kit::ExternalPaths, _, cx| {
@@ -188,7 +188,7 @@ impl MessagesView {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(div().pl(px(4.)).ink(T::Lg).text_color(i.text).child("Messages"))
+                    .child(div().pl(px(4.)).ink(T::Lg).text_color(i.text).child("Сообщения"))
                     // Which account you're on; it switches (as classic's header did).
                     .child(
                         div()
@@ -207,7 +207,7 @@ impl MessagesView {
                             .on_click(|_, _, cx| crate::classic::shell::open_accounts(cx)),
                     )
                     .child(div().flex_1())
-                    .child(IconButton::new("compose", "square-pen").size(32.).on_surface(i.window).tooltip("New message").on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))),
+                    .child(IconButton::new("compose", "square-pen").size(32.).on_surface(i.window).tooltip("Новое сообщение").on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))),
             )
             .child(field)
             .child(div().mx(px(-12.)).px(px(12.)).child(self.notes_tray(window, cx)))
@@ -218,7 +218,7 @@ impl MessagesView {
                     .h(px(24.))
                     .flex()
                     .items_center()
-                    .child(div().flex_1().ink(T::BodyStrong).text_color(i.text).child("Messages"))
+                    .child(div().flex_1().ink(T::BodyStrong).text_color(i.text).child("Сообщения"))
                     .child(
                         div()
                             .id("inbox-requests")
@@ -231,7 +231,7 @@ impl MessagesView {
                             .ink(T::BodyStrong)
                             .text_color(i.text2)
                             .role(gpui_kit::Role::Button)
-                            .child("Requests")
+                            .child("Запросы")
                             .on_click(cx.listener(|this, _, _, cx| this.show_requests(cx))),
                     ),
             )
@@ -272,7 +272,7 @@ impl MessagesView {
             .size_full()
             .overflow_y_scroll()
             .children(rows)
-            .when(empty, |d| d.child(div().py(px(32.)).flex().justify_center().ink(T::Body).text_color(i.text3).child(if more { "Looking through older chats…" } else { "No chats match" })))
+            .when(empty, |d| d.child(div().py(px(32.)).flex().justify_center().ink(T::Body).text_color(i.text3).child(if more { "Ищем в старых чатах…" } else { "Ничего не найдено" })))
             .into_any_element()
     }
 
@@ -306,9 +306,9 @@ impl MessagesView {
         let avatar = presence(face, AVATAR, active == Some(0), bg, &t);
         let muted = self.mute.get(&id).copied().unwrap_or(thread.muted);
         let preview: AnyElement = match active {
-            _ if typing => div().flex().items_center().gap(px(6.)).text_color(i.accent).child("typing").child(typing_dots(i.accent, window, cx)).into_any_element(),
+            _ if typing => div().flex().items_center().gap(px(6.)).text_color(i.accent).child("Печатает…").child(typing_dots(i.accent, window, cx)).into_any_element(),
             Some(a) if !thread.unread => div().child(active_label(a)).into_any_element(),
-            _ if thread.unread_count > 1 => div().child(format!("{} new messages", thread.unread_count)).into_any_element(),
+            _ if thread.unread_count > 1 => div().child(format!("Новых сообщений: {}", thread.unread_count)).into_any_element(),
             _ => crate::classic::widgets::emoji_line(&thread.preview, 14., cx).into_any_element(),
         };
         let badge: Option<AnyElement> = match (thread.unread, thread.unread_count) {
@@ -361,9 +361,9 @@ impl MessagesView {
                     move |cx: &mut gpui_kit::App| drop(me.update(cx, |this, cx| f(this, id, cx)))
                 };
                 let items = vec![
-                    crate::classic::ctxmenu::item(if pinned { "Unpin" } else { "Pin" }, act(Self::toggle_pin)),
-                    crate::classic::ctxmenu::item(if muted { "Unmute" } else { "Mute" }, act(Self::toggle_mute)),
-                    crate::classic::ctxmenu::item("Delete chat", act(Self::delete_chat)).danger(),
+                    crate::classic::ctxmenu::item(if pinned { "Открепить" } else { "Закрепить" }, act(Self::toggle_pin)),
+                    crate::classic::ctxmenu::item(if muted { "Включить звук" } else { "Отключить звук" }, act(Self::toggle_mute)),
+                    crate::classic::ctxmenu::item("Удалить чат", act(Self::delete_chat)).danger(),
                 ];
                 crate::classic::shell::context_menu(cx, e.position, items);
             }))
@@ -414,7 +414,7 @@ impl MessagesView {
             .flex()
             .items_center()
             .gap(px(6.))
-            .child(IconButton::new("requests-back", "arrow-left").size(32.).on_surface(i.window).tooltip("Back").on_click(cx.listener(|this, _, _, cx| {
+            .child(IconButton::new("requests-back", "arrow-left").size(32.).on_surface(i.window).tooltip("Назад").on_click(cx.listener(|this, _, _, cx| {
                 if this.show_hidden {
                     this.show_hidden = false;
                 } else {
@@ -422,7 +422,7 @@ impl MessagesView {
                 }
                 cx.notify();
             })))
-            .child(div().ink(T::Title).text_color(i.text).child(if hidden { "Hidden requests" } else { "Requests" }));
+            .child(div().ink(T::Title).text_color(i.text).child(if hidden { "Скрытые запросы" } else { "Запросы" }));
         let row = |th: mock::Thread, window: &mut Window, cx: &mut Context<Self>| -> AnyElement {
             let u = user(cx, th.user).clone();
             let (open, accept) = (th.clone(), th.clone());
@@ -458,7 +458,7 @@ impl MessagesView {
                         .child(div().truncate().ink(T::BodyStrong).text_color(i.text).child(thread_name(cx, &th)))
                         .child(div().truncate().ink(T::Sm).text_color(i.text2).child(format!("{} · {}", th.preview, mock::relative_time(th.last_at)))),
                 )
-                .child(Button::new(ElementId::NamedInteger("ink-accept".into(), th.id), "Accept").primary().size(28.).on_click(cx.listener(move |this, _, window, cx| {
+                .child(Button::new(ElementId::NamedInteger("ink-accept".into(), th.id), "Принять").primary().size(28.).on_click(cx.listener(move |this, _, window, cx| {
                     cx.stop_propagation();
                     this.accept_request(accept.clone(), window, cx);
                 })))
@@ -466,7 +466,7 @@ impl MessagesView {
         };
         let mut body: Vec<AnyElement> = Vec::new();
         if hidden {
-            body.push(div().px(px(16.)).pb(px(8.)).ink(T::Sm).text_color(i.text2).child("Requests that may be offensive or unwanted are moved here. They won't know you've seen them unless you accept.").into_any_element());
+            body.push(div().px(px(16.)).pb(px(8.)).ink(T::Sm).text_color(i.text2).child("Сюда попадают запросы, которые могут быть оскорбительными или нежелательными. Отправители не узнают, что ты их видел, пока ты не примешь запрос.").into_any_element());
         } else if !self.hidden_threads.is_empty() || self.request_threads.is_some() {
             let n = self.hidden_threads.len();
             let el = div()
@@ -497,8 +497,8 @@ impl MessagesView {
                                     .flex()
                                     .flex_col()
                                     .gap(px(2.))
-                                    .child(div().ink(T::BodyStrong).text_color(i.text).child("Hidden requests"))
-                                    .child(div().ink(T::Sm).text_color(i.text2).child(if n == 0 { "None right now".to_string() } else if n == 1 { "1 request".to_string() } else { format!("{n} requests") })),
+                                    .child(div().ink(T::BodyStrong).text_color(i.text).child("Скрытые запросы"))
+                                    .child(div().ink(T::Sm).text_color(i.text2).child(if n == 0 { "Сейчас пусто".to_string() } else if n == 1 { "1 запрос".to_string() } else { format!("Запросов: {n}") })),
                             )
                             .child(glyph("chevron-right", 16.).text_color(i.text3)),
                     )
@@ -523,9 +523,9 @@ impl MessagesView {
             }
             Some(l) if l.is_empty() => {
                 let (title, sub): (&str, SharedString) = match (&self.request_err, hidden) {
-                    (Some(e), _) => ("Couldn't load requests", e.clone().into()),
-                    (None, true) => ("No hidden requests", "Nothing has been filtered.".into()),
-                    (None, false) => ("No message requests", "Messages from people you don't follow show up here.".into()),
+                    (Some(e), _) => ("Не удалось загрузить запросы", e.clone().into()),
+                    (None, true) => ("Скрытых запросов нет", "Пока ничего не отфильтровано.".into()),
+                    (None, false) => ("Запросов на сообщения нет", "Здесь появятся сообщения от людей, на которых ты не подписан.".into()),
                 };
                 body.push(
                     div()
@@ -564,9 +564,9 @@ impl MessagesView {
             .justify_center()
             .gap(px(8.))
             .child(div().size(px(64.)).mb(px(8.)).rounded(px(radius::FULL)).bg(i.wash2).flex().items_center().justify_center().child(glyph("send", 28.).text_color(i.text2)))
-            .child(div().ink(T::Title).text_color(i.text).child("Your messages"))
-            .child(div().ink(T::Body).text_color(i.text2).child("Pick a chat, or start a new one."))
-            .child(div().mt(px(8.)).child(Button::new("send-message", "New message").primary().on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))))
+            .child(div().ink(T::Title).text_color(i.text).child("Твои сообщения"))
+            .child(div().ink(T::Body).text_color(i.text2).child("Выбери чат или начни новый."))
+            .child(div().mt(px(8.)).child(Button::new("send-message", "Новое сообщение").primary().on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))))
             .into_any_element()
     }
 
@@ -604,10 +604,10 @@ impl MessagesView {
         let active = active_of(cx, &thread);
         let typing = crate::classic::presence::typing_in(cx, thread.id).is_some();
         let status: AnyElement = if typing {
-            div().flex().items_center().gap(px(6.)).text_color(i.accent).child("typing").child(typing_dots(i.accent, window, cx)).into_any_element()
+            div().flex().items_center().gap(px(6.)).text_color(i.accent).child("Печатает…").child(typing_dots(i.accent, window, cx)).into_any_element()
         } else if group {
             // A group: when someone in it was last active, else how many are in it.
-            div().child(active.map_or_else(|| format!("{} members", p.people().len() + 1), active_label)).into_any_element()
+            div().child(active.map_or_else(|| format!("Участников: {}", p.people().len() + 1), active_label)).into_any_element()
         } else {
             div().child(active.map_or_else(|| format!("@{}", u.username), active_label)).into_any_element()
         };
@@ -646,13 +646,13 @@ impl MessagesView {
                 };
                 div().flex_1().min_w_0().flex().child(link)
             })
-            .when(!is_draft(thread.id) && ongoing, |d| d.child(Button::new("call-join", "Join call").icon("phone").size(28.).primary().on_click(move |_, _, cx| crate::classic::call::join(cx, &t1))))
-            .when(!is_draft(thread.id) && !ongoing, |d| d.child(IconButton::new("call-start", "phone").size(32.).tooltip("Start voice call").on_click(move |_, _, cx| crate::classic::call::start(cx, &t2))))
-            .child(IconButton::new("info", "info").size(32.).selected(details_open).tooltip("Details").on_click(cx.listener(|this, _, window, cx| {
+            .when(!is_draft(thread.id) && ongoing, |d| d.child(Button::new("call-join", "Присоединиться").icon("phone").size(28.).primary().on_click(move |_, _, cx| crate::classic::call::join(cx, &t1))))
+            .when(!is_draft(thread.id) && !ongoing, |d| d.child(IconButton::new("call-start", "phone").size(32.).tooltip("Начать голосовой звонок").on_click(move |_, _, cx| crate::classic::call::start(cx, &t2))))
+            .child(IconButton::new("info", "info").size(32.).selected(details_open).tooltip("Подробнее").on_click(cx.listener(|this, _, window, cx| {
                 this.details = Some(!this.details_shown(window));
                 cx.notify();
             })))
-            .child(IconButton::new("chat-more", "ellipsis").size(32.).tooltip("More").on_click(cx.listener(move |this, e: &gpui_kit::ClickEvent, window, cx| {
+            .child(IconButton::new("chat-more", "ellipsis").size(32.).tooltip("Ещё").on_click(cx.listener(move |this, e: &gpui_kit::ClickEvent, window, cx| {
                 let (pinned, muted) = (this.pane.as_ref().is_some_and(|p| p.thread.pinned), this.mute.get(&t3).copied().unwrap_or(false));
                 let me = cx.weak_entity();
                 let act = |f: fn(&mut Self, u64, &mut Context<Self>)| {
@@ -662,10 +662,10 @@ impl MessagesView {
                 let me2 = me.clone();
                 let win = window.window_handle();
                 let items = vec![
-                    crate::classic::ctxmenu::item("Search in chat", move |cx| drop(win.update(cx, |_, w, cx| drop(me2.update(cx, |this, cx| this.open_search(w, cx)))))),
-                    crate::classic::ctxmenu::item(if pinned { "Unpin" } else { "Pin" }, act(Self::toggle_pin)),
-                    crate::classic::ctxmenu::item(if muted { "Unmute" } else { "Mute" }, act(Self::toggle_mute)),
-                    crate::classic::ctxmenu::item("Delete chat", act(Self::delete_chat)).danger(),
+                    crate::classic::ctxmenu::item("Поиск в чате", move |cx| drop(win.update(cx, |_, w, cx| drop(me2.update(cx, |this, cx| this.open_search(w, cx)))))),
+                    crate::classic::ctxmenu::item(if pinned { "Открепить" } else { "Закрепить" }, act(Self::toggle_pin)),
+                    crate::classic::ctxmenu::item(if muted { "Включить звук" } else { "Отключить звук" }, act(Self::toggle_mute)),
+                    crate::classic::ctxmenu::item("Удалить чат", act(Self::delete_chat)).danger(),
                 ];
                 crate::classic::shell::context_menu(cx, e.position(), items);
             })))
@@ -752,7 +752,7 @@ impl MessagesView {
                                 .justify_center()
                                 .hover(|s| s.bg(ink().wash3))
                                 .role(gpui_kit::Role::Button)
-                                .aria_label("Jump to the newest message")
+                                .aria_label("Перейти к последнему сообщению")
                                 .on_click(cx.listener(|this, _, _, cx| this.jump_down(cx)))
                                 .child(glyph("chevron-down", 18.).text_color(i.text)),
                         ),
@@ -802,8 +802,8 @@ impl MessagesView {
         };
         let editing = self.editing.map(|_| {
             strip(
-                "Editing message".into(),
-                IconButton::new("cancel-edit", "x").size(28.).on_surface(i.window).tooltip("Cancel edit").on_click(cx.listener(|this, _, window, cx| {
+                "Редактирование сообщения".into(),
+                IconButton::new("cancel-edit", "x").size(28.).on_surface(i.window).tooltip("Отменить редактирование").on_click(cx.listener(|this, _, window, cx| {
                     this.editing = None;
                     this.composer.update(cx, |c, cx| c.set_value("", window, cx));
                     this.set_has_text(false, cx);
@@ -813,8 +813,8 @@ impl MessagesView {
         });
         let reply = self.reply_to.clone().map(|name| {
             strip(
-                format!("Replying to {name}").into(),
-                IconButton::new("cancel-reply", "x").size(28.).on_surface(i.window).tooltip("Cancel reply").on_click(cx.listener(|this, _, _, cx| {
+                format!("Ответ для {name}").into(),
+                IconButton::new("cancel-reply", "x").size(28.).on_surface(i.window).tooltip("Отменить ответ").on_click(cx.listener(|this, _, _, cx| {
                     this.reply_to = None;
                     this.reply_msg = None;
                     cx.notify();
@@ -823,7 +823,7 @@ impl MessagesView {
         });
         // The strip folds open (height 0 → 42, 260 ms) and its content fades in once there's room;
         // closing reverses it, so the last label is kept around while it folds shut.
-        let label = self.editing.map(|_| SharedString::from("Editing message")).or_else(|| self.reply_to.as_ref().map(|n| format!("Replying to {n}").into()));
+        let label = self.editing.map(|_| SharedString::from("Редактирование сообщения")).or_else(|| self.reply_to.as_ref().map(|n| format!("Ответ для {n}").into()));
         let current = editing.or(reply);
         let fold = window.use_keyed_state("composer-strip", cx, |_, _| (Tween::new(0.0f32), SharedString::default()));
         let (p, moving, last) = fold.update(cx, |(t, last), _| {
@@ -853,7 +853,7 @@ impl MessagesView {
             .size(px(36.))
             .flex_shrink_0()
             .when(send < 0.99, |d| {
-                d.child(div().absolute().inset_0().flex().items_center().justify_center().opacity(1. - send).child(IconButton::new("mic", "mic").size(size(1. - send)).round().on_surface(i.window).tooltip("Voice message").on_click(cx.listener(|this, _, _, cx| this.start_recording(cx)))))
+                d.child(div().absolute().inset_0().flex().items_center().justify_center().opacity(1. - send).child(IconButton::new("mic", "mic").size(size(1. - send)).round().on_surface(i.window).tooltip("Голосовое сообщение").on_click(cx.listener(|this, _, _, cx| this.start_recording(cx)))))
             })
             .when(send > 0.01, |d| {
                 d.child(
@@ -868,7 +868,7 @@ impl MessagesView {
                             .items_center()
                             .justify_center()
                             .role(gpui_kit::Role::Button)
-                            .aria_label("Send")
+                            .aria_label("Отправить")
                             .on_click(cx.listener(|this, _, window, cx| this.send_message(window, cx)))
                             .child(glyph("send-horizontal", 16.).text_color(i.on_accent)),
                     ),
@@ -903,7 +903,7 @@ impl MessagesView {
                         .flex()
                         .items_end()
                         .gap(px(4.))
-                        .child(IconButton::new("photo", "image").size(36.).round().on_surface(i.window).tooltip("Attach photo or video").on_click(cx.listener(|this, _, _, cx| this.pick_photo(cx))))
+                        .child(IconButton::new("photo", "image").size(36.).round().on_surface(i.window).tooltip("Прикрепить фото или видео").on_click(cx.listener(|this, _, _, cx| this.pick_photo(cx))))
                         .child(IconButton::new("sticker", "sticker").size(36.).round().on_surface(i.window).tooltip("GIF").on_click(cx.listener(|this, _, window, cx| this.toggle_gifs(window, cx))))
                         .child(
                             div()
@@ -924,7 +924,7 @@ impl MessagesView {
                                 .text_color(i.text)
                                 .child(div().w_full().child(Textarea::new(&self.composer).token(crate::classic::messages::emoji_token))),
                         )
-                        .child(IconButton::new("emoji", "smile").size(36.).round().on_surface(i.window).tooltip("Emoji").on_click(cx.listener(|this, _, _, cx| this.toggle_emoji(true, cx))))
+                        .child(IconButton::new("emoji", "smile").size(36.).round().on_surface(i.window).tooltip("Эмодзи").on_click(cx.listener(|this, _, _, cx| this.toggle_emoji(true, cx))))
                         .child(slot),
                 )
             })

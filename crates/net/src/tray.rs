@@ -85,9 +85,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         } else if event == WM_RBUTTONUP {
             unsafe {
                 if let Ok(menu) = CreatePopupMenu() {
-                    let _ = AppendMenuW(menu, MF_STRING, ID_OPEN, w!("Open taqueria"));
+                    let _ = AppendMenuW(menu, MF_STRING, ID_OPEN, w!("Открыть taqueria"));
                     let _ = AppendMenuW(menu, MF_SEPARATOR, 0, None);
-                    let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("Quit"));
+                    let _ = AppendMenuW(menu, MF_STRING, ID_QUIT, w!("Выход"));
                     let mut p = POINT::default();
                     let _ = GetCursorPos(&mut p);
                     // Needed so the menu closes when clicking elsewhere.
@@ -206,7 +206,7 @@ pub fn set_start_with_windows(on: bool) -> Result<(), String> {
             // Older builds registered it as "Lumen": drop that one so it never starts twice.
             let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, &HSTRING::from("Lumen"));
             let r = RegSetKeyValueW(HKEY_CURRENT_USER, &key, &HSTRING::from(crate::APP_NAME), REG_SZ.0, Some(wide.as_ptr().cast()), (wide.len() * 2) as u32);
-            if r.is_err() { Err(format!("registry: {r:?}")) } else { Ok(()) }
+            if r.is_err() { Err(format!("Не удалось записать в реестр: {r:?}")) } else { Ok(()) }
         } else {
             let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, &HSTRING::from("Lumen"));
             let _ = RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, &HSTRING::from(crate::APP_NAME));

@@ -228,15 +228,15 @@ fn save(cx: &mut App, url: String, video: bool, name: String) {
         cx,
         move || {
             // The original rendition; a photo is also likely in the image cache already.
-            let bytes = if video { net::cdn::get(&url) } else { crate::classic::images::fetch(&url).map(|b| b.to_vec()).ok_or_else(|| "download failed".to_owned()) }?;
+            let bytes = if video { net::cdn::get(&url) } else { crate::classic::images::fetch(&url).map(|b| b.to_vec()).ok_or_else(|| "ошибка загрузки".to_owned()) }?;
             let ext = if video { "mp4" } else { url.split('?').next().and_then(|p| p.rsplit_once('.')).map(|(_, e)| e).filter(|e| e.len() <= 4).unwrap_or("jpg") };
             save_bytes(&bytes, &name, ext)
         },
         move |r, cx| match r {
-            Ok(p) => crate::classic::shell::toast(cx, "Saved to Downloads", p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), 0),
+            Ok(p) => crate::classic::shell::toast(cx, "Сохранено в «Загрузки»", p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), 0),
             Err(e) => {
                 eprintln!("[action] save media: {e}");
-                crate::classic::shell::toast(cx, if video { "Couldn't save video" } else { "Couldn't save image" }, e, 3);
+                crate::classic::shell::toast(cx, if video { "Не удалось сохранить видео" } else { "Не удалось сохранить изображение" }, e, 3);
             }
         },
     );
@@ -256,9 +256,9 @@ fn copy_image(cx: &mut App, url: String) {
         |png, cx| match png {
             Some(png) => {
                 cx.write_to_clipboard(gpui_kit::ClipboardItem::new_image(&gpui_kit::Image::from_bytes(gpui_kit::ImageFormat::Png, png)));
-                crate::classic::shell::toast(cx, "Image copied", "", 0);
+                crate::classic::shell::toast(cx, "Изображение скопировано", "", 0);
             }
-            None => crate::classic::shell::toast(cx, "Couldn't copy image", "", 3),
+            None => crate::classic::shell::toast(cx, "Не удалось скопировать изображение", "", 3),
         },
     );
 }
@@ -277,17 +277,17 @@ fn media_items(items: &mut Vec<Item>, seed: u64, video: Option<String>, name: St
     let image = crate::classic::images::original(seed);
     if let Some(v) = video.clone() {
         let name = name.clone();
-        items.push(item("Save video", move |cx| save(cx, v, true, name)));
+        items.push(item("Сохранить видео", move |cx| save(cx, v, true, name)));
     } else if let Some(u) = image.clone() {
         let name = name.clone();
-        items.push(item("Save image", move |cx| save(cx, u, false, name)));
+        items.push(item("Сохранить изображение", move |cx| save(cx, u, false, name)));
     }
     // A video's cover is still a photo worth copying.
     if let Some(u) = image.clone() {
-        items.push(item("Copy image", move |cx| copy_image(cx, u)));
+        items.push(item("Копировать изображение", move |cx| copy_image(cx, u)));
     }
     if let Some(u) = open.or(video).or(image) {
-        items.push(item("Open in browser", move |cx| cx.open_url(&u)));
+        items.push(item("Открыть в браузере", move |cx| cx.open_url(&u)));
     }
 }
 
@@ -306,17 +306,17 @@ pub fn post_menu(cx: &mut App, pos: Point<Pixels>, post: &mock::Post) {
     let code = link.as_deref().and_then(|l| l.trim_end_matches('/').rsplit('/').next()).unwrap_or("post").to_owned();
     let mut items = Vec::new();
     if let Some(l) = link.clone() {
-        items.push(item("Copy link", move |cx| copy_text(cx, l, "Link copied to clipboard")));
+        items.push(item("Копировать ссылку", move |cx| copy_text(cx, l, "Ссылка скопирована в буфер обмена")));
     }
     media_items(&mut items, post.image_seed, post.video.clone(), format!("{}_{code}", user.username), link);
     let uid = post.user;
-    items.push(item(format!("Go to @{}", user.username), move |cx| crate::classic::shell::open_profile(cx, uid)));
+    items.push(item(format!("Перейти к @{}", user.username), move |cx| crate::classic::shell::open_profile(cx, uid)));
     let saved = data::is_saved(cx, post.id, false);
     let p = post.clone();
-    items.push(item(if saved { "Remove from saved" } else { "Save" }, move |cx| data::set_saved(cx, &p, !saved)));
+    items.push(item(if saved { "Убрать из сохранённого" } else { "Сохранить" }, move |cx| data::set_saved(cx, &p, !saved)));
     if !post.caption.is_empty() {
         let c = post.caption.clone();
-        items.push(item("Copy caption", move |cx| copy_text(cx, c, "Caption copied")));
+        items.push(item("Копировать подпись", move |cx| copy_text(cx, c, "Подпись скопирована")));
     }
     crate::classic::shell::context_menu(cx, pos, items);
 }
@@ -327,12 +327,12 @@ pub fn profile_menu(cx: &mut App, pos: Point<Pixels>, user: u64) {
     let mut items = Vec::new();
     let link = profile_link(&u.username);
     let l = link.clone();
-    items.push(item("Copy profile link", move |cx| copy_text(cx, l, "Link copied to clipboard")));
-    items.push(item("Open in browser", move |cx| cx.open_url(&link)));
+    items.push(item("Копировать ссылку на профиль", move |cx| copy_text(cx, l, "Ссылка скопирована в буфер обмена")));
+    items.push(item("Открыть в браузере", move |cx| cx.open_url(&link)));
     if user != 0 {
-        items.push(item("Message", move |cx| crate::classic::profile::message(user, cx)));
+        items.push(item("Сообщение", move |cx| crate::classic::profile::message(user, cx)));
         let on = data::is_following(cx, user, u.you_follow.unwrap_or(false));
-        let follow = item(if on { "Unfollow" } else { "Follow" }, move |cx| data::set_following(cx, user, !on));
+        let follow = item(if on { "Отписаться" } else { "Подписаться" }, move |cx| data::set_following(cx, user, !on));
         items.push(if on { follow.danger() } else { follow });
     }
     crate::classic::shell::context_menu(cx, pos, items);

@@ -74,24 +74,24 @@ fn actions() -> Vec<Row> {
     let c = |title: String, icon, keys: &str, run| Row { title: title.into(), hint: keys.to_owned().into(), icon, run, recent: false };
     let dark = ui::ink::theme::spec().mode == Mode::Dark;
     let mut v = vec![
-        c("Go to Home".into(), "house", "Ctrl 1", Run::Home),
-        c("Go to Explore".into(), "compass", "Ctrl 2", Run::Explore),
-        c("Go to Reels".into(), "clapperboard", "Ctrl 3", Run::Reels),
-        c("Go to Messages".into(), "send", "Ctrl 4", Run::Messages),
-        c("Go to Notifications".into(), "heart", "Ctrl 5", Run::Notifications),
-        c("Go to your profile".into(), "user", "", Run::Profile),
-        c("Go to Settings".into(), "settings", "", Run::Settings),
-        c("New message".into(), "square-pen", "", Run::NewMessage),
-        c("Refresh the feed".into(), "refresh-cw", "Ctrl R", Run::Refresh),
-        c("Keyboard shortcuts".into(), "keyboard", "F1", Run::Shortcuts),
-        c("Turn game mode on or off".into(), "gamepad-2", "", Run::GameMode),
-        c("Turn calm feed on or off".into(), "leaf", "", Run::CalmFeed),
-        c("Switch to the classic interface".into(), "square", "", Run::Classic),
-        c(if dark { "Switch to light mode" } else { "Switch to dark mode" }.into(), "moon", "Ctrl Shift L", Run::Mode),
+        c("Перейти на главную".into(), "house", "Ctrl 1", Run::Home),
+        c("Перейти в «Интересное»".into(), "compass", "Ctrl 2", Run::Explore),
+        c("Перейти в Reels".into(), "clapperboard", "Ctrl 3", Run::Reels),
+        c("Перейти в сообщения".into(), "send", "Ctrl 4", Run::Messages),
+        c("Перейти к уведомлениям".into(), "heart", "Ctrl 5", Run::Notifications),
+        c("Перейти в твой профиль".into(), "user", "", Run::Profile),
+        c("Перейти в настройки".into(), "settings", "", Run::Settings),
+        c("Новое сообщение".into(), "square-pen", "", Run::NewMessage),
+        c("Обновить ленту".into(), "refresh-cw", "Ctrl R", Run::Refresh),
+        c("Горячие клавиши".into(), "keyboard", "F1", Run::Shortcuts),
+        c("Включить или выключить игровой режим".into(), "gamepad-2", "", Run::GameMode),
+        c("Включить или выключить спокойную ленту".into(), "leaf", "", Run::CalmFeed),
+        c("Перейти на классический интерфейс".into(), "square", "", Run::Classic),
+        c(if dark { "Переключиться на светлую тему" } else { "Переключиться на тёмную тему" }.into(), "moon", "Ctrl Shift L", Run::Mode),
     ];
-    v.extend(Base::ALL.map(|b| c(format!("Theme: {}", b.label()), "aperture", "", Run::Base(b))));
-    v.extend(Accent::ALL.map(|a| c(format!("Accent: {}", a.label()), "circle-check", "", Run::Accent(a))));
-    v.extend([("soft", 0.15), ("normal", 0.5), ("high", 1.0)].map(|(l, k)| c(format!("Contrast: {l}"), "info", "", Run::Contrast(k))));
+    v.extend(Base::ALL.map(|b| c(format!("Тема: {}", b.label()), "aperture", "", Run::Base(b))));
+    v.extend(Accent::ALL.map(|a| c(format!("Акцент: {}", a.label()), "circle-check", "", Run::Accent(a))));
+    v.extend([("мягкий", 0.15), ("обычный", 0.5), ("высокий", 1.0)].map(|(l, k)| c(format!("Контраст: {l}"), "info", "", Run::Contrast(k))));
     v
 }
 
@@ -105,7 +105,7 @@ fn resting(cx: &App) -> Vec<Row> {
     let recent = cx.try_global::<Recent>().map(|r| r.0.clone()).unwrap_or_default();
     let mut v: Vec<Row> = recent.iter().map(|&id| person(id, true, cx)).collect();
     if !v.is_empty() {
-        v.push(Row { title: "Clear recent searches".into(), hint: SharedString::default(), icon: "x", run: Run::ClearRecent, recent: false });
+        v.push(Row { title: "Очистить историю поиска".into(), hint: SharedString::default(), icon: "x", run: Run::ClearRecent, recent: false });
     }
     v.extend(actions());
     v
@@ -143,7 +143,7 @@ fn list_h(n: usize) -> f32 {
 
 impl Palette {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search people, hashtags, places and actions"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск людей, хештегов, мест и действий"));
         input.update(cx, |i, cx| i.focus(window, cx));
         let _sub = cx.subscribe(&input, |this: &mut Self, input, ev: &InputEvent, cx| match ev {
             InputEvent::Change => {
@@ -337,7 +337,7 @@ impl Render for Palette {
                 .child(div().flex_1().min_w_0().truncate().ink(T::Body).text_color(if sel { i.text } else { i.text2 }).child(row.title.clone()))
                 .when(!row.hint.is_empty(), |d| d.child(div().flex_shrink_0().max_w(px(220.)).truncate().ink(T::Sm).text_color(i.text3).child(row.hint.clone())))
                 .when_some(forget, |d, id| {
-                    d.child(IconButton::new(ElementId::NamedInteger("recent-x".into(), id), "x").size(28.).on_surface(i.overlay).tooltip("Remove").on_click(cx.listener(move |this, _, _, cx| {
+                    d.child(IconButton::new(ElementId::NamedInteger("recent-x".into(), id), "x").size(28.).on_surface(i.overlay).tooltip("Убрать").on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.forget(Some(id), cx);
                     })))
@@ -358,7 +358,7 @@ impl Render for Palette {
                 div()
                     .relative()
                     .when(!self.hits.is_empty(), |d| d.child(div().absolute().left_0().right_0().top(px(self.glide.value())).h(px(ROW_H)).rounded(px(inner_r)).bg(i.hover)))
-                    .when(self.hits.is_empty(), |d| d.child(div().h(px(ROW_H)).px(px(10.)).flex().items_center().ink(T::Body).text_color(i.text3).child(SharedString::from(if self.searching.is_some() { "Searching…" } else { "Nothing matches" }))))
+                    .when(self.hits.is_empty(), |d| d.child(div().h(px(ROW_H)).px(px(10.)).flex().items_center().ink(T::Body).text_color(i.text3).child(SharedString::from(if self.searching.is_some() { "Поиск…" } else { "Ничего не найдено" }))))
                     .child(feel::appear("ink-palette-rows", self.generation, false, rows, window, cx)),
             );
         let person_selected = matches!(self.hits.get(self.selected).map(|r| &r.run), Some(Run::Person(_)));
@@ -382,7 +382,7 @@ impl Render for Palette {
                         .flex()
                         .flex_col()
                         .role(gpui_kit::Role::Dialog)
-                        .aria_label("Search")
+                        .aria_label("Поиск")
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .capture_key_down(cx.listener(|this, e, _, cx| this.key(e, cx)))
                         .child(
@@ -410,10 +410,10 @@ impl Render for Palette {
                                 .border_color(i.edge)
                                 .ink(T::Sm)
                                 .text_color(i.text3)
-                                .child("↑↓ to move")
-                                .child(if person_selected { "Enter opens the chat · Shift Enter the profile" } else { "Enter to open" })
+                                .child("↑↓ — перемещение")
+                                .child(if person_selected { "Enter — открыть чат · Shift Enter — профиль" } else { "Enter — открыть" })
                                 .child(div().flex_1())
-                                .child("Esc to close"),
+                                .child("Esc — закрыть"),
                         ),
                 ),
         )

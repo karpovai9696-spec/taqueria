@@ -440,7 +440,7 @@ impl Client {
             if (200..300).contains(&r.status) {
                 crate::health::signed_out();
             }
-            format!("home page had no session tokens (HTTP {}); signed out?", r.status)
+            format!("На главной странице нет токенов сессии (HTTP {}); похоже, ты вышел из аккаунта?", r.status)
         })?;
         *self.tokens.lock().unwrap() = Some(t.clone());
         // Instagram's deploys rotate doc ids; refresh them (cached per build) in the background.
@@ -460,7 +460,7 @@ impl Client {
         let now = std::time::Instant::now();
         if let Some((until, _)) = self.cooldown.lock().unwrap().get(op.0).filter(|(until, _)| *until > now) {
             crate::health::rate_limited(*until - now);
-            return Err(format!("{}: rate limited", op.0));
+            return Err(format!("{}: превышен лимит запросов", op.0));
         }
         let r = self.call_inner(op, variables);
         let mut cd = self.cooldown.lock().unwrap();
@@ -548,12 +548,12 @@ impl Client {
         let r = recv(self.net.request(Method::Post, path, Some(body), &headers))?;
         // Some endpoints prefix JSON with an anti-hijacking guard.
         let text = r.body.trim_start_matches("for (;;);");
-        let v: Value = serde_json::from_str(text).map_err(|_| format!("{name}: HTTP {} with a non-JSON body ({} bytes)", r.status, r.body.len()))?;
+        let v: Value = serde_json::from_str(text).map_err(|_| format!("{name}: HTTP {} — ответ не в формате JSON (размер: {} Б)", r.status, r.body.len()))?;
         if r.status == 401 || r.status == 403 || v["error"].as_i64().is_some_and(|c| (1357001..=1357004).contains(&c)) {
             return Err(format!("auth: {name}: HTTP {}", r.status));
         }
         if let Some(errs) = v["errors"].as_array().filter(|e| !e.is_empty()) {
-            let msg = errs[0]["message"].as_str().or(errs[0]["summary"].as_str()).unwrap_or("unknown error");
+            let msg = errs[0]["message"].as_str().or(errs[0]["summary"].as_str()).unwrap_or("неизвестная ошибка");
             return Err(format!("{name}: {msg}"));
         }
         if !(200..300).contains(&r.status) {
@@ -627,13 +627,13 @@ impl Client {
     pub fn replies(&self, media_pk: &str, comment_pk: &str) -> Result<Vec<Comment>, String> {
         // Both ids are numeric; refuse anything else rather than build an odd path.
         if !media_pk.bytes().all(|b| b.is_ascii_digit()) || !comment_pk.bytes().all(|b| b.is_ascii_digit()) || comment_pk.is_empty() {
-            return Err("bad media or comment id".into());
+            return Err("Неверный ID публикации или комментария".into());
         }
         let r = recv(self.net.api_get(&format!("/api/v1/media/{media_pk}/comments/{comment_pk}/child_comments/")))?;
         if r.status != 200 {
-            return Err(format!("replies: HTTP {}", r.status));
+            return Err(format!("ответы: HTTP {}", r.status));
         }
-        let v: Value = serde_json::from_str(&r.body).map_err(|_| "replies: non-JSON body".to_owned())?;
+        let v: Value = serde_json::from_str(&r.body).map_err(|_| "ответы: ответ не в формате JSON".to_owned())?;
         Ok(parse_replies(&v))
     }
 
@@ -679,7 +679,7 @@ impl Client {
             vars.as_object_mut().map(|o| o.remove("__relay_internal__pv__IGDIsProfessionalAccountGKrelayprovider"));
             return self.call(INBOX_PAGE, &vars);
         }
-        let device = t.device_id.clone().ok_or("home page had no IGDMqttWebDeviceID")?;
+        let device = t.device_id.clone().ok_or("На главной странице нет IGDMqttWebDeviceID")?;
         let mut vars = json!({ "device_id_for_iris_subscription": device });
         inbox_flags(&mut vars, &t);
         self.call(INBOX, &vars)
@@ -724,7 +724,7 @@ impl Client {
     /// Falls back to the first page of the GraphQL list if that endpoint fails.
     pub fn follow_page(&self, user_pk: &str, followers: bool, query: &str, max_id: Option<&str>) -> Result<Page<UserRef>, String> {
         if !user_pk.bytes().all(|b| b.is_ascii_digit()) {
-            return Err("bad user id".into());
+            return Err("Неверный ID пользователя".into());
         }
         let mut path = format!("/api/v1/friendships/{user_pk}/{}/?count=50&search_surface=follow_list_page", if followers { "followers" } else { "following" });
         let q = query.trim();
@@ -778,14 +778,14 @@ impl Client {
     /// One post or reel by media id (a shared post in DMs).
     pub fn media(&self, media_id: &str) -> Result<Post, String> {
         if media_id.is_empty() || !media_id.bytes().all(|b| b.is_ascii_digit() || b == b'_') {
-            return Err("bad media id".into());
+            return Err("Неверный ID публикации".into());
         }
         let r = recv(self.net.api_get(&format!("/api/v1/media/{media_id}/info/")))?;
         if r.status != 200 {
-            return Err(format!("media info: HTTP {}", r.status));
+            return Err(format!("данные публикации: HTTP {}", r.status));
         }
-        let v: Value = serde_json::from_str(&r.body).map_err(|_| "media info: non-JSON body".to_owned())?;
-        v["items"].get(0).and_then(parse_post).ok_or_else(|| "media info: no item".to_owned())
+        let v: Value = serde_json::from_str(&r.body).map_err(|_| "данные публикации: ответ не в формате JSON".to_owned())?;
+        v["items"].get(0).and_then(parse_post).ok_or_else(|| "данные публикации: публикация не найдена".to_owned())
     }
 
     /// Posts someone is tagged in.
@@ -844,7 +844,7 @@ impl Client {
     /// `voice`: (waveform amplitudes 0..1, samples per second) marks it a voice clip.
     pub fn upload_attachment(&self, bytes: &[u8], filename: &str, mime: &str, voice: Option<(Vec<f32>, f32)>) -> Result<String, String> {
         if bytes.is_empty() || bytes.len() > 25 * 1024 * 1024 {
-            return Err("file is empty or over 25 MB".into());
+            return Err("Файл пустой или больше 25 МБ".into());
         }
         let t = self.tokens()?;
         let mut fields = json!({ "fb_dtsg": t.fb_dtsg, "lsd": t.lsd, "jazoest": t.jazoest(), "__a": "1", "__d": "www", "__user": "0", "__comet_req": "7" });
@@ -856,7 +856,7 @@ impl Client {
         let body = format!("\u{1}LUMEN-MULTIPART\u{1}{spec}");
         let r = recv(self.net.request(crate::Method::Post, "/ajax/mercury/upload.php", Some(body), &[("x-ig-app-id", crate::IG_APP_ID), ("x-fb-lsd", t.lsd.as_str()), ("x-asbd-id", "359341")]))?;
         if r.status != 200 {
-            return Err(format!("upload: HTTP {}", r.status));
+            return Err(format!("загрузка: HTTP {}", r.status));
         }
         parse_upload(&r.body)
     }
@@ -917,7 +917,7 @@ impl Client {
     pub fn saved(&self, collection: Option<&str>) -> Result<Vec<Post>, String> {
         let path = match collection {
             Some(id) if id.bytes().all(|b| b.is_ascii_digit()) => format!("/api/v1/feed/collection/{id}/posts/"),
-            Some(_) => return Err("bad collection id".into()),
+            Some(_) => return Err("Неверный ID коллекции".into()),
             None => "/api/v1/feed/saved/posts/".to_owned(),
         };
         Ok(collect_media(&self.rest_get(&path)?["items"]))
@@ -976,7 +976,7 @@ impl Client {
     pub fn unsend(&self, thread_id: &str, item_id: &str) -> Result<(), String> {
         let ok = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-$".contains(&b));
         if !ok(thread_id) || !ok(item_id) {
-            return Err("bad thread or message id".into());
+            return Err("Неверный ID чата или сообщения".into());
         }
         let enc: String = item_id.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
         let r = recv(self.net.request(crate::Method::Post, &format!("/api/v1/direct_v2/threads/{thread_id}/items/{enc}/delete/"), Some(String::new()), &[("x-ig-app-id", crate::IG_APP_ID), ("content-type", "application/x-www-form-urlencoded")]))?;
@@ -1001,7 +1001,7 @@ impl Client {
     /// Confirm (`approve`) or delete a follow request, as the web's request list does.
     pub fn answer_follow_request(&self, user_pk: &str, approve: bool) -> Result<(), String> {
         if !user_pk.bytes().all(|b| b.is_ascii_digit()) {
-            return Err("bad user id".into());
+            return Err("Неверный ID пользователя".into());
         }
         let path = format!("/api/v1/web/friendships/{user_pk}/{}/", if approve { "approve" } else { "ignore" });
         let r = recv(self.net.request(crate::Method::Post, &path, Some(String::new()), &[("x-ig-app-id", crate::IG_APP_ID), ("content-type", "application/x-www-form-urlencoded")]))?;
@@ -1030,7 +1030,7 @@ impl Client {
         if r.status != 200 {
             return Err(format!("{path}: HTTP {}", r.status));
         }
-        serde_json::from_str(&r.body).map_err(|_| format!("{path}: non-JSON body"))
+        serde_json::from_str(&r.body).map_err(|_| format!("{path}: ответ не в формате JSON"))
     }
 
     /// Your stories archive, a page of days (`/api/v1/archive/reel/day_shells/`, as the web app asks).
@@ -1061,14 +1061,14 @@ impl Client {
             return Err(format!("{path}: HTTP {}", r.status));
         }
         let v: Value = serde_json::from_str(r.body.trim_start().trim_start_matches("for (;;);"))
-            .map_err(|_| format!("{path}: non-JSON body starting {:?}", r.body.chars().take(40).collect::<String>()))?;
+            .map_err(|_| format!("{path}: ответ не в формате JSON, начало: {:?}", r.body.chars().take(40).collect::<String>()))?;
         // Comet wraps the answer in `payload`.
         Ok(if v["payload"].is_object() { v["payload"].clone() } else { v })
     }
 
     /// A "Your activity" web Bloks screen (`liked_media_screen`, `comments_screen`): its first page.
     pub fn activity_screen_raw(&self, screen: &str) -> Result<Value, String> {
-        let bkv = self.tokens()?.bloks_version().ok_or("no Bloks version on the home page")?;
+        let bkv = self.tokens()?.bloks_version().ok_or("На главной странице нет версии Bloks")?;
         self.comet_post(&format!("/async/wbloks/fetch/?appid=com.instagram.privacy.activity_center.{screen}&type=app&__bkv={bkv}"), &[("params", "{}")])
     }
 
@@ -1114,7 +1114,7 @@ impl Client {
 
     /// New highlight from your stories; `media_ids` are `Post::id`s (`{pk}_{user}`), the first is the cover.
     pub fn create_highlight(&self, title: &str, media_ids: &[String]) -> Result<(), String> {
-        let Some(cover) = media_ids.first() else { return Err("no stories picked".into()) };
+        let Some(cover) = media_ids.first() else { return Err("Не выбрано ни одной истории".into()) };
         let body = form(&[
             ("cover", &json!({ "media_id": cover }).to_string()),
             ("media_ids", &json!(media_ids).to_string()),
@@ -1122,7 +1122,7 @@ impl Client {
             ("title", title),
         ]);
         let v = self.rest_post("/api/v1/highlights/create_reel/", body)?;
-        if v["status"] == "ok" { Ok(()) } else { Err(v["message"].as_str().unwrap_or("Instagram said no").to_owned()) }
+        if v["status"] == "ok" { Ok(()) } else { Err(v["message"].as_str().unwrap_or("Instagram отказал").to_owned()) }
     }
 
     fn rest_get(&self, path: &str) -> Result<Value, String> {
@@ -1130,7 +1130,7 @@ impl Client {
         if r.status != 200 {
             return Err(format!("{path}: HTTP {}", r.status));
         }
-        serde_json::from_str(&r.body).map_err(|_| format!("{path}: non-JSON body"))
+        serde_json::from_str(&r.body).map_err(|_| format!("{path}: ответ не в формате JSON"))
     }
 
     pub fn set_repost(&self, media_pk: &str, on: bool) -> Result<(), String> {
@@ -1182,7 +1182,7 @@ impl Client {
     /// The "Requests" folder, and its "Hidden requests" (Instagram's SPAM folder, same answer).
     pub fn requests(&self) -> Result<(Page<InboxThread>, Page<InboxThread>), String> {
         let t = self.tokens()?;
-        let device = t.device_id.clone().ok_or("home page had no IGDMqttWebDeviceID")?;
+        let device = t.device_id.clone().ok_or("На главной странице нет IGDMqttWebDeviceID")?;
         let mut vars = json!({ "device_id_for_iris_subscription": device });
         inbox_flags(&mut vars, &t);
         // A timestamp, not a flag: requests from the last 30 days.
@@ -1205,7 +1205,7 @@ impl Client {
     fn mutate(&self, op: Op, variables: &Value, root: &str) -> Result<Value, String> {
         let v = self.call(op, variables)?;
         if v["data"][root].is_null() {
-            return Err(format!("{}: empty response", op.0));
+            return Err(format!("{}: пустой ответ", op.0));
         }
         Ok(v)
     }
@@ -1232,7 +1232,7 @@ impl Client {
     /// Comment on a post, or (`reply_to`: a comment id) reply under a comment.
     pub fn add_comment(&self, media_pk: &str, text: &str, reply_to: Option<&str>) -> Result<Comment, String> {
         let v = self.mutate(COMMENT, &json!({ "data": { "comment_text": text, "media_id": media_pk, "replied_to_comment_fbid": reply_to, "tracking_token": null }, "root_connections": [] }), "xig_comment_create")?;
-        parse_created_comment(&v).ok_or_else(|| "comment create: no comment in the response".to_owned())
+        parse_created_comment(&v).ok_or_else(|| "создание комментария: в ответе нет комментария".to_owned())
     }
 
     /// Follow / unfollow (unfollowing also cancels a pending request). `Ok(true)`: the account is
@@ -1252,7 +1252,7 @@ impl Client {
     /// the thread on the first message.
     pub fn send_text_to(&self, thread_fbid: Option<&str>, recipients: &[&str], text: &str, reply_to_message: Option<&str>) -> Result<String, String> {
         if thread_fbid.is_none() && (recipients.is_empty() || recipients.iter().any(|r| r.is_empty() || !r.bytes().all(|b| b.is_ascii_digit()))) {
-            return Err("no thread or valid recipients".into());
+            return Err("Не указан чат или получатели".into());
         }
         let vars = json!({
             "commands": null, "forwarded_from_thread_id": null, "ig_thread_igid": thread_fbid, "is_forwarded_from_own_message": null,
@@ -1301,7 +1301,7 @@ impl Client {
     /// Delete your current note (`my_pk`: your user id), if you have one.
     pub fn delete_my_note(&self, my_pk: &str) -> Result<(), String> {
         let v = self.call(NOTE, &json!({ "user_id": my_pk }))?;
-        let id = v["data"]["xdt_get_inbox_tray_items"]["inbox_tray_items"].as_array().into_iter().flatten().map(|i| s(&i["note_dict"]["id"])).find(|id| !id.is_empty()).ok_or("no note to delete")?;
+        let id = v["data"]["xdt_get_inbox_tray_items"]["inbox_tray_items"].as_array().into_iter().flatten().map(|i| s(&i["note_dict"]["id"])).find(|id| !id.is_empty()).ok_or("Нет заметки для удаления")?;
         self.rest_post("/api/v1/notes/delete_note/", format!("id={}", url_component(&id))).map(drop)
     }
 
@@ -1337,7 +1337,7 @@ impl Client {
     }
 
     pub fn my_posts(&self, after: Option<&str>) -> Result<Page<Post>, String> {
-        let username = self.tokens()?.username.ok_or("home page had no viewer username")?;
+        let username = self.tokens()?.username.ok_or("На главной странице нет имени пользователя")?;
         self.user_posts(&username, after)
     }
 
@@ -1361,7 +1361,7 @@ impl Client {
 
     pub fn profile(&self, user_id: &str) -> Result<Profile, String> {
         let v = self.profile_raw(user_id)?;
-        parse_profile(&v).ok_or_else(|| "profile response had no user".to_owned())
+        parse_profile(&v).ok_or_else(|| "В ответе профиля нет пользователя".to_owned())
     }
 
     pub fn highlights_raw(&self, user_id: &str) -> Result<Value, String> {
@@ -1403,7 +1403,7 @@ impl Client {
 }
 
 fn recv(rx: std::sync::mpsc::Receiver<Result<crate::Response, String>>) -> Result<crate::Response, String> {
-    let r = rx.recv().map_err(|_| "network thread is gone".to_owned())?;
+    let r = rx.recv().map_err(|_| "Сетевой поток завершился".to_owned())?;
     if let Ok(r) = &r {
         crate::health::note(r.status, &r.body);
     }
@@ -1924,15 +1924,15 @@ pub fn parse_tray(v: &Value) -> Vec<TrayReel> {
 /// What a non-text message is, for inbox previews ("You sent a photo", "alex sent a reel").
 pub fn sent_what(m: &DirectMessage) -> &'static str {
     match (&m.share, &m.media) {
-        _ if m.view_once.is_some() => "a photo",
-        _ if m.audio_ms.is_some() => "a voice message",
-        (Some(s), _) if s.decoration == "REEL" => "a reel",
-        (Some(_), _) => "a post",
-        (None, Some(x)) if m.sticker => if x.animated.is_some() { "a GIF" } else { "a sticker" },
-        (None, Some(x)) if x.animated.is_some() => "a GIF",
-        (None, Some(x)) if x.video => "a video",
-        (None, Some(_)) => "a photo",
-        (None, None) => "an attachment",
+        _ if m.view_once.is_some() => "фото",
+        _ if m.audio_ms.is_some() => "голосовое сообщение",
+        (Some(s), _) if s.decoration == "REEL" => "Reels",
+        (Some(_), _) => "публикация",
+        (None, Some(x)) if m.sticker => if x.animated.is_some() { "GIF" } else { "стикер" },
+        (None, Some(x)) if x.animated.is_some() => "GIF",
+        (None, Some(x)) if x.video => "видео",
+        (None, Some(_)) => "фото",
+        (None, None) => "вложение",
     }
 }
 
@@ -1941,12 +1941,12 @@ pub fn sent_what(m: &DirectMessage) -> &'static str {
 pub fn reaction_preview(snippet: &str, mine: bool, group: bool, reactor: Option<&str>) -> String {
     let emoji = snippet.strip_prefix("Reacted ").and_then(|s| s.split(" to ").next()).filter(|e| !matches!(*e, "\u{2764}" | "\u{2764}\u{fe0f}"));
     match (mine, group, emoji) {
-        (true, _, None) => "You liked a message".into(),
-        (true, _, Some(e)) => format!("You reacted {e} to a message"),
-        (false, false, None) => "Liked your message".into(),
-        (false, false, Some(e)) => format!("Reacted {e} to your message"),
-        (false, true, None) => format!("{} liked your message", reactor.unwrap_or("Someone")),
-        (false, true, Some(e)) => format!("{} reacted {e} to your message", reactor.unwrap_or("Someone")),
+        (true, _, None) => "Ты лайкнул сообщение".into(),
+        (true, _, Some(e)) => format!("Ты поставил реакцию {e} на сообщение"),
+        (false, false, None) => "Лайкнул твоё сообщение".into(),
+        (false, false, Some(e)) => format!("Поставил реакцию {e} на твоё сообщение"),
+        (false, true, None) => format!("{} лайкнул твоё сообщение", reactor.unwrap_or("Кто-то")),
+        (false, true, Some(e)) => format!("{} поставил реакцию {e} на твоё сообщение", reactor.unwrap_or("Кто-то")),
     }
 }
 
@@ -2075,16 +2075,16 @@ fn follow_requested(v: &Value) -> bool {
 
 /// `for (;;);{"payload":{"metadata":[{"image_id":…}]}}` → the uploaded attachment's id.
 pub fn parse_upload(body: &str) -> Result<String, String> {
-    let v: Value = serde_json::from_str(body.trim_start_matches("for (;;);")).map_err(|_| "upload: non-JSON body".to_owned())?;
+    let v: Value = serde_json::from_str(body.trim_start_matches("for (;;);")).map_err(|_| "загрузка: ответ не в формате JSON".to_owned())?;
     if let Some(e) = v["errorSummary"].as_str() {
-        return Err(format!("upload: {e}"));
+        return Err(format!("загрузка: {e}"));
     }
     let m = &v["payload"]["metadata"];
     let m = if m.is_array() { &m[0] } else { m.as_object().and_then(|o| o.values().next()).unwrap_or(&Value::Null) };
     ["fbid", "image_id", "video_id", "audio_id", "gif_id", "file_id"]
         .iter()
         .find_map(|k| m[*k].as_str().map(str::to_owned).or_else(|| m[*k].as_u64().map(|n| n.to_string())))
-        .ok_or_else(|| "upload: no attachment id in the response".to_owned())
+        .ok_or_else(|| "загрузка: в ответе нет ID вложения".to_owned())
 }
 
 pub fn parse_gifs(v: &Value) -> Vec<Gif> {
@@ -2242,7 +2242,7 @@ fn direct_message(n: &Value) -> Option<DirectMessage> {
         sender_name: s(&n["sender"]["name"]),
         reply: n["replied_to_message"].is_object().then(|| {
             let r = &n["replied_to_message"];
-            let text = r["text_body"].as_str().or(r["content"]["text_body"].as_str()).filter(|t| !t.is_empty()).unwrap_or("Attachment");
+            let text = r["text_body"].as_str().or(r["content"]["text_body"].as_str()).filter(|t| !t.is_empty()).unwrap_or("Вложение");
             (s(&r["sender_fbid"]), s(&r["sender"]["name"]), text.to_owned())
         }),
         reply_id: n["replied_to_message_id"].as_str().filter(|i| !i.is_empty()).map(str::to_owned),
@@ -2423,11 +2423,11 @@ mod tests {
 
     #[test]
     fn reaction_preview_wording() {
-        assert_eq!(reaction_preview("Liked a message", false, false, None), "Liked your message");
-        assert_eq!(reaction_preview("Reacted 💞 to a message", false, false, None), "Reacted 💞 to your message");
-        assert_eq!(reaction_preview("Reacted ❤️ to a message", false, false, None), "Liked your message");
-        assert_eq!(reaction_preview("Liked a message", false, true, Some("alex")), "alex liked your message");
-        assert_eq!(reaction_preview("Reacted 😂 to a message", true, true, None), "You reacted 😂 to a message");
+        assert_eq!(reaction_preview("Liked a message", false, false, None), "Лайкнул твоё сообщение");
+        assert_eq!(reaction_preview("Reacted 💞 to a message", false, false, None), "Поставил реакцию 💞 на твоё сообщение");
+        assert_eq!(reaction_preview("Reacted ❤️ to a message", false, false, None), "Лайкнул твоё сообщение");
+        assert_eq!(reaction_preview("Liked a message", false, true, Some("alex")), "alex лайкнул твоё сообщение");
+        assert_eq!(reaction_preview("Reacted 😂 to a message", true, true, None), "Ты поставил реакцию 😂 на сообщение");
     }
 
     #[test]

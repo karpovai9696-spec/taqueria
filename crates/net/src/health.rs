@@ -35,23 +35,23 @@ fn set(h: Health, why: String) {
 /// Record one response; called for every request.
 pub(crate) fn note(status: u16, body: &str) {
     match status {
-        0 => set(Health::Offline, "You're offline.".into()),
-        401 => set(Health::LoggedOut, "You've been logged out.".into()),
-        400..=599 if body.contains("login_required") || body.contains("checkpoint_required") => set(Health::LoggedOut, "You've been logged out.".into()),
+        0 => set(Health::Offline, "Нет сети.".into()),
+        401 => set(Health::LoggedOut, "Ты вышел из аккаунта.".into()),
+        400..=599 if body.contains("login_required") || body.contains("checkpoint_required") => set(Health::LoggedOut, "Ты вышел из аккаунта.".into()),
         200..=299 => STATE.store(0, Ordering::Relaxed),
-        s => LAST.with(|l| *l.borrow_mut() = Some(format!("Instagram answered with an error (HTTP {s})."))),
+        s => LAST.with(|l| *l.borrow_mut() = Some(format!("Instagram ответил ошибкой (HTTP {s})."))),
     }
 }
 
 /// Instagram is rate limiting one of its queries for this account.
 pub(crate) fn rate_limited(wait: std::time::Duration) {
     let mins = wait.as_secs().div_ceil(60).max(1);
-    LAST.with(|l| *l.borrow_mut() = Some(format!("Instagram is limiting this account for a bit. Trying again in {mins} min.")));
+    LAST.with(|l| *l.borrow_mut() = Some(format!("Instagram ненадолго ограничил этот аккаунт. Попробую снова через {mins} мин.")));
 }
 
 /// The home page came back without session tokens: signed out.
 pub(crate) fn signed_out() {
-    set(Health::LoggedOut, "You've been logged out.".into());
+    set(Health::LoggedOut, "Ты вышел из аккаунта.".into());
 }
 
 /// The user signed in again on Instagram's login window.

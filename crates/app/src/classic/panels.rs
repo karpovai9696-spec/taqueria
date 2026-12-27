@@ -39,7 +39,7 @@ impl EventEmitter<SearchEvent> for SearchPanel {}
 
 impl SearchPanel {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск"));
         let sub = cx.subscribe(&input, |this, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 this.query = input.read(cx).value().to_string();
@@ -141,7 +141,7 @@ impl SearchPanel {
                     .child(div().type_style(Type::Body).text_color(t.text_secondary).child(u.name.clone())),
             )
             .when(removable, |d| {
-                d.child(IconButton::new(ElementId::NamedInteger("recent-x".into(), id), "x").side(16.).tooltip("Remove").on_click(cx.listener(move |this, _, _, cx| {
+                d.child(IconButton::new(ElementId::NamedInteger("recent-x".into(), id), "x").side(16.).tooltip("Убрать").on_click(cx.listener(move |this, _, _, cx| {
                     this.recent.retain(|r| *r != id);
                     cx.stop_propagation();
                     cx.notify();
@@ -174,7 +174,7 @@ impl Render for SearchPanel {
             .flex()
             .flex_col()
             .capture_key_down(cx.listener(Self::on_key))
-            .child(div().pt(px(24.)).pb(px(36.)).px(px(24.)).type_style(Type::Title1).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Search"))
+            .child(div().pt(px(24.)).pb(px(36.)).px(px(24.)).type_style(Type::Title1).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Поиск"))
             .child(
                 div()
                     .mx(px(16.))
@@ -200,7 +200,7 @@ impl Render for SearchPanel {
                         .flex_row()
                         .items_center()
                         .justify_between()
-                        .child(div().type_style(Type::Headline).text_color(t.text).child("Recent"))
+                        .child(div().type_style(Type::Headline).text_color(t.text).child("Недавние"))
                         .when(!empty, |d| {
                             // Pressable: the hover tint eases in instead of snapping.
                             d.child(
@@ -213,7 +213,7 @@ impl Render for SearchPanel {
                                         this.recent.clear();
                                         cx.notify();
                                     }))
-                                    .child(div().type_style(Type::CalloutStrong).text_color(t.accent).child("Clear all")),
+                                    .child(div().type_style(Type::CalloutStrong).text_color(t.accent).child("Очистить всё")),
                             )
                         }),
                 )
@@ -227,11 +227,11 @@ impl Render for SearchPanel {
                     .children(rows)
                     .when(empty, |d| {
                         let msg = if q.is_empty() {
-                            "No recent searches."
+                            "Недавних поисков нет."
                         } else if searching {
-                            "Searching…"
+                            "Поиск…"
                         } else {
-                            "No results found."
+                            "Ничего не найдено."
                         };
                         d.child(div().size_full().flex().items_center().justify_center().type_style(Type::Body).text_color(t.text_secondary).child(msg))
                     }),
@@ -263,7 +263,7 @@ pub fn request_buttons(user: u64, cx: &gpui_kit::App) -> gpui_kit::Div {
             .on_click(move |_, _, cx| answer_request(user, primary, cx))
             .child(div().type_style(Type::CalloutStrong).text_color(if primary { t.on_accent_fill } else { t.text }).child(label))
     };
-    div().flex().flex_row().gap_2().child(button("req-confirm", "Confirm", true)).child(button("req-delete", "Delete", false))
+    div().flex().flex_row().gap_2().child(button("req-confirm", "Подтвердить", true)).child(button("req-delete", "Удалить", false))
 }
 
 fn answer_request(user: u64, approve: bool, cx: &mut gpui_kit::App) {
@@ -277,7 +277,7 @@ fn follow_requests_section(window: &mut Window, cx: &mut gpui_kit::App) -> Optio
     // Collapsed like Instagram: one row ("name + N others"); clicking it lists everyone.
     let first = crate::classic::data::user(cx, ids[0]).clone();
     let others = ids.len() - 1;
-    let summary = if others == 0 { first.username.to_string() } else { format!("{} + {others} other{}", first.username, if others == 1 { "" } else { "s" }) };
+    let summary = if others == 0 { first.username.to_string() } else { format!("{} + ещё {others}", first.username) };
     let header = div()
         .id("follow-requests")
         .px(px(24.))
@@ -300,7 +300,7 @@ fn follow_requests_section(window: &mut Window, cx: &mut gpui_kit::App) -> Optio
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .child(div().type_style(Type::CalloutStrong).text_color(t.text).child("Follow requests"))
+                .child(div().type_style(Type::CalloutStrong).text_color(t.text).child("Запросы на подписку"))
                 .child(div().type_style(Type::Callout).text_color(t.text_secondary).truncate().child(summary)),
         )
         .child(ui::icon(if open { "chevron-down" } else { "chevron-right" }, 18., t.text_secondary));
@@ -355,7 +355,7 @@ fn follow_button(id: ElementId, user: u64, loaded: bool, back: bool, cx: &mut gp
                 .type_style(Type::Body)
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(if following { t.text } else { t.on_accent_fill })
-                .child(if following { "Following" } else if back { "Follow Back" } else { "Follow" }),
+                .child(if following { "Подписки" } else if back { "Подписаться в ответ" } else { "Подписаться" }),
         )
         .into_any_element()
 }
@@ -417,7 +417,7 @@ fn notif_row(id: ElementId, user: u64, post: Option<String>, story: Option<(Stri
 fn live_notifications(window: &mut Window, cx: &mut gpui_kit::App) -> gpui_kit::AnyElement {
     let t = theme(cx).clone();
     crate::classic::data::ensure_notifications(cx);
-    let title = div().pt(px(24.)).pb(px(12.)).px(px(24.)).type_style(Type::Title1).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Notifications");
+    let title = div().pt(px(24.)).pb(px(12.)).px(px(24.)).type_style(Type::Title1).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child("Уведомления");
     let requests = follow_requests_section(window, cx);
     let mut col = div().id("notifications").size_full().overflow_y_scroll().pb(px(16.)).child(title).children(requests);
     let Some(items) = cx.global::<Activity>().0.clone() else {
@@ -447,17 +447,17 @@ fn live_notifications(window: &mut Window, cx: &mut gpui_kit::App) -> gpui_kit::
                 },
                 cx,
             ),
-            None => ui::empty_state("bell", "No notifications yet", "Likes, comments and new followers show up here.", None, cx),
+            None => ui::empty_state("bell", "Уведомлений пока нет", "Здесь появятся лайки, комментарии и новые подписчики.", None, cx),
         };
         return col.child(body).into_any_element();
     }
     let now = mock::now();
     let bucket = |at: i64| match now - at {
-        d if d < 86_400 => "Today",
-        d if d < 2 * 86_400 => "Yesterday",
-        d if d < 7 * 86_400 => "This week",
-        d if d < 30 * 86_400 => "This month",
-        _ => "Earlier",
+        d if d < 86_400 => "Сегодня",
+        d if d < 2 * 86_400 => "Вчера",
+        d if d < 7 * 86_400 => "На этой неделе",
+        d if d < 30 * 86_400 => "В этом месяце",
+        _ => "Раньше",
     };
     let mut current = "";
     for (i, a) in items.iter().enumerate() {

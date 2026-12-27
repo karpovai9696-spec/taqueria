@@ -230,10 +230,10 @@ pub fn move_cache(picked: Option<PathBuf>) -> Result<PathBuf, String> {
         return Ok(new);
     }
     if new.starts_with(&old) {
-        return Err("That folder is inside the current cache".into());
+        return Err("Эта папка находится внутри текущего кэша".into());
     }
-    std::fs::create_dir_all(&new).map_err(|e| format!("Can't use that folder: {e}"))?;
-    move_tree(&old, &new).map_err(|e| format!("Moving the cache failed: {e}"))?;
+    std::fs::create_dir_all(&new).map_err(|e| format!("Не удалось использовать эту папку: {e}"))?;
+    move_tree(&old, &new).map_err(|e| format!("Не удалось перенести кэш: {e}"))?;
     let mut v = read();
     v["cache_dir"] = if new == default_cache_dir() { serde_json::Value::Null } else { new.to_string_lossy().into_owned().into() };
     write(&v);

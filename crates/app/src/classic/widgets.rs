@@ -165,7 +165,7 @@ pub fn username(u: &mock::User, cx: &App) -> gpui_kit::Div {
 /// Follow control: a secondary (or blue, `primary`) button, or 12 px accent text in the rail.
 pub fn follow_button(id: impl Into<ElementId>, following: bool, text_only: bool, primary: bool, cx: &App) -> Pressable {
     let t = theme(cx);
-    let label = if following { "Following" } else { "Follow" };
+    let label = if following { "Подписки" } else { "Подписаться" };
     let b = Pressable::new(id).radius(radius::MD).flex().items_center();
     let text = |ty: Type, c| div().type_style(ty).font_weight(FontWeight::SEMIBOLD).text_color(c).child(label);
     if text_only {
@@ -193,7 +193,7 @@ pub fn like_state(cx: &App, p: &mock::Post) -> (bool, u32) {
 pub fn toggle_saved(cx: &mut App, p: &mock::Post) {
     let on = !crate::classic::data::is_saved(cx, p.id, false);
     crate::classic::data::set_saved(cx, p, on);
-    crate::classic::shell::toast(cx, if on { "Saved" } else { "Removed" }, "", 1);
+    crate::classic::shell::toast(cx, if on { "Сохранено" } else { "Убрано" }, "", 1);
 }
 
 struct Slides {
@@ -805,8 +805,8 @@ impl Sheet {
                     .children((0..8).map(|_| div().w(px(94.)).py_2().flex().flex_col().items_center().gap_1().child(skeleton(cx).size(px(64.)).rounded(radius::FULL)).child(skeleton(cx).w(px(56.)).h(px(10.)))))
                     .into_any_element()
             }),
-            Some(list) if list.is_empty() && searching => div().h(px(240.)).flex().items_center().justify_center().type_style(Type::Body).text_color(t.text_secondary).child("No one found").into_any_element(),
-            Some(list) if list.is_empty() => div().h(px(240.)).flex().items_center().justify_center().child(self.empty_or_error("send", "No conversations", "Start a chat first.", cx)).into_any_element(),
+            Some(list) if list.is_empty() && searching => div().h(px(240.)).flex().items_center().justify_center().type_style(Type::Body).text_color(t.text_secondary).child("Никого не найдено").into_any_element(),
+            Some(list) if list.is_empty() => div().h(px(240.)).flex().items_center().justify_center().child(self.empty_or_error("send", "Нет переписок", "Сначала начни переписку.", cx)).into_any_element(),
             Some(list) => div()
                 .id("share-grid")
                 .max_h(px(360.))
@@ -870,7 +870,7 @@ impl Sheet {
                             .items_center()
                             .justify_center()
                             .on_click(cx.listener(move |this, _, _, cx| this.send_share(&p1, cx)))
-                            .child(div().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if self.share_pick.len() > 1 { "Send separately" } else { "Send" })),
+                            .child(div().type_style(Type::BodyStrong).text_color(t.on_accent_fill).child(if self.share_pick.len() > 1 { "Отправить отдельно" } else { "Отправить" })),
                     )
                     .into_any_element()
             } else {
@@ -889,7 +889,7 @@ impl Sheet {
                             .cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| this.copy_link(&p2, cx)))
                             .child(div().size(px(52.)).rounded(radius::FULL).bg(t.surface3).flex().items_center().justify_center().child(icon("copy", 22., t.text)))
-                            .child(div().type_style(Type::Caption).text_color(t.text).child("Copy link")),
+                            .child(div().type_style(Type::Caption).text_color(t.text).child("Копировать ссылку")),
                     )
                     .into_any_element()
             })
@@ -907,9 +907,9 @@ impl Sheet {
             let failed = cx.background_spawn(async move { threads.iter().filter(|t| data.share_post(&post, t).and_then(|_| if note.is_empty() { Ok(()) } else { data.send_message(t, &note) }).map_err(|e| eprintln!("[action] share: {e}")).is_err()).count() }).await;
             cx.update(|cx| {
                 if failed == 0 {
-                    crate::classic::shell::toast(cx, "Sent", "", 0);
+                    crate::classic::shell::toast(cx, "Отправлено", "", 0);
                 } else {
-                    crate::classic::shell::toast(cx, format!("Couldn't send to {failed} of {n}"), "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, format!("Не удалось отправить: {failed} из {n}"), "Попробуй ещё раз через минуту.", 3);
                 }
             });
         })
@@ -921,9 +921,9 @@ impl Sheet {
         match data.post_link(post) {
             Some(url) => {
                 cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(url));
-                crate::classic::shell::toast(cx, "Link copied to clipboard", "", 0);
+                crate::classic::shell::toast(cx, "Ссылка скопирована в буфер обмена", "", 0);
             }
-            None => crate::classic::shell::toast(cx, "This post has no link", "", 2),
+            None => crate::classic::shell::toast(cx, "У этой публикации нет ссылки", "", 2),
         }
         self.close(cx);
     }
@@ -954,7 +954,7 @@ impl Sheet {
             });
         };
         if ids.is_empty() {
-            return self.empty_or_error("heart", "No likes yet", "", cx);
+            return self.empty_or_error("heart", "Лайков пока нет", "", cx);
         }
         div()
             .id("likers-scroll")
@@ -1009,15 +1009,15 @@ impl Sheet {
         div()
             .flex()
             .flex_col()
-            .child(row("opt-post", "Go to post", true).on_click(cx.listener(move |this, _, _, cx| {
+            .child(row("opt-post", "Перейти к публикации", true).on_click(cx.listener(move |this, _, _, cx| {
                 this.close(cx);
                 crate::classic::shell::open_post(cx, p1.clone());
             })))
-            .child(row("opt-about", "About this account", false).on_click(cx.listener(move |this, _, _, cx| {
+            .child(row("opt-about", "Об этом аккаунте", false).on_click(cx.listener(move |this, _, _, cx| {
                 this.close(cx);
                 crate::classic::shell::open_profile(cx, user);
             })))
-            .child(row("opt-cancel", "Cancel", false).on_click(cx.listener(|this, _, _, cx| this.close(cx))))
+            .child(row("opt-cancel", "Отмена", false).on_click(cx.listener(|this, _, _, cx| this.close(cx))))
             .into_any_element()
     }
 }
@@ -1032,8 +1032,8 @@ impl Render for Sheet {
         let a = self.appear.value().clamp(0., 1.);
         let t = theme(cx).clone();
         if matches!(self.kind, SheetKind::Share(_)) && self.share_inputs.is_none() {
-            let query = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
-            let note = cx.new(|cx| InputState::new(window, cx).placeholder("Write a message…"));
+            let query = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск"));
+            let note = cx.new(|cx| InputState::new(window, cx).placeholder("Напиши сообщение…"));
             self._share_sub = Some(cx.subscribe(&query, |this, input, ev: &InputEvent, cx| {
                 if matches!(ev, InputEvent::Change) {
                     this.share_filter = input.read(cx).value().trim().to_lowercase();
@@ -1044,9 +1044,9 @@ impl Render for Sheet {
             self.share_inputs = Some((query, note));
         }
         let (title, body) = match &self.kind {
-            SheetKind::Likers(_) => (Some("Likes"), self.likers_body(window, cx)),
+            SheetKind::Likers(_) => (Some("Отметки «Нравится»"), self.likers_body(window, cx)),
             SheetKind::Options(p) => (None, self.options_body(&p.clone(), cx)),
-            SheetKind::Share(p) => (Some("Share"), self.share_body(&p.clone(), window, cx)),
+            SheetKind::Share(p) => (Some("Поделиться"), self.share_body(&p.clone(), window, cx)),
         };
         // While closing, clicks fall through to the view underneath.
         let open = !self.closing;
@@ -1091,7 +1091,7 @@ impl Render for Sheet {
                                             .absolute()
                                             .right(px(2.))
                                             .top(px(1.5))
-                                            .child(IconButton::new("sheet-close", "x").side(22.).color(t.text).tooltip("Close").on_click(cx.listener(|this, _, _, cx| this.close(cx)))),
+                                            .child(IconButton::new("sheet-close", "x").side(22.).color(t.text).tooltip("Закрыть").on_click(cx.listener(|this, _, _, cx| this.close(cx)))),
                                     ),
                             )
                         })
@@ -1233,9 +1233,9 @@ impl RenderOnce for HoverCard {
                                 div()
                                     .flex()
                                     .flex_row()
-                                    .child(stat(counts.map(|c| c.0), "posts", cx))
-                                    .child(stat(counts.map(|c| c.1), "followers", cx))
-                                    .child(stat(counts.map(|c| c.2), "following", cx)),
+                                    .child(stat(counts.map(|c| c.0), "публикаций", cx))
+                                    .child(stat(counts.map(|c| c.1), "подписчиков", cx))
+                                    .child(stat(counts.map(|c| c.2), "подписок", cx)),
                             )
                             .children(follow),
                     ),
@@ -1262,7 +1262,7 @@ pub fn comment_gif(c: &crate::classic::data::CommentData, cx: &mut App) -> Optio
 /// The small "About · Help · Privacy · Terms" footer (feed sidebar, profile). Each opens the repo page it names.
 pub fn footer_links(id: &'static str) -> gpui_kit::Div {
     const REPO: &str = "https://github.com/3otxe/taqueria";
-    let links = [("About", REPO.to_owned()), ("Help", format!("{REPO}/issues")), ("Privacy", format!("{REPO}#disclaimer")), ("Terms", format!("{REPO}/blob/main/LICENSE.md"))];
+    let links = [("О приложении", REPO.to_owned()), ("Справка", format!("{REPO}/issues")), ("Конфиденциальность", format!("{REPO}#disclaimer")), ("Условия", format!("{REPO}/blob/main/LICENSE.md"))];
     div().flex().flex_row().items_center().gap_1().children(links.into_iter().enumerate().flat_map(move |(i, (label, url))| {
         let link = div()
             .id(ElementId::NamedInteger(id.into(), i as u64))

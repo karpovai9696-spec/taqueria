@@ -222,7 +222,7 @@ pub fn toggle_video(cx: &mut App, key: &str, url: &str, w: f32, h: f32, looping:
         }
         Err(e) => {
             eprintln!("[media] video: {e}");
-            crate::nav::toast(cx, "Couldn't play this video", "", 3);
+            crate::nav::toast(cx, "Не удалось воспроизвести видео", "", 3);
         }
     }
 }
@@ -253,7 +253,7 @@ pub fn toggle_audio(cx: &mut App, key: &str, url: &str) {
         }
         Err(e) => {
             eprintln!("[media] audio: {e}");
-            crate::nav::toast(cx, "Couldn't play this audio", "", 3);
+            crate::nav::toast(cx, "Не удалось воспроизвести аудио", "", 3);
         }
     }
 }

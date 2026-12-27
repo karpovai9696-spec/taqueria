@@ -100,15 +100,15 @@ struct Item {
 
 /// (Unicode group, tab name).
 const GROUPS: [(&str, &str); 9] = [
-    ("Smileys & Emotion", "Smileys"),
-    ("People & Body", "People"),
-    ("Animals & Nature", "Animals"),
-    ("Food & Drink", "Food"),
-    ("Travel & Places", "Travel"),
-    ("Activities", "Activities"),
-    ("Objects", "Objects"),
-    ("Symbols", "Symbols"),
-    ("Flags", "Flags"),
+    ("Smileys & Emotion", "Смайлики"),
+    ("People & Body", "Люди"),
+    ("Animals & Nature", "Животные"),
+    ("Food & Drink", "Еда"),
+    ("Travel & Places", "Путешествия"),
+    ("Activities", "Активности"),
+    ("Objects", "Предметы"),
+    ("Symbols", "Символы"),
+    ("Flags", "Флаги"),
 ];
 
 fn hex_text(h: &str) -> String {
@@ -434,7 +434,7 @@ pub fn picker(id: &'static str, on_pick: impl Fn(&str, &mut Window, &mut App) + 
     let t = theme(cx).clone();
     let on_pick: Rc<dyn Fn(&str, &mut Window, &mut App)> = Rc::new(on_pick);
     let st = window.use_keyed_state(ElementId::Name(format!("{id}-state").into()), cx, |window, cx| {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search emoji"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск эмодзи"));
         input.update(cx, |i, cx| i.focus(window, cx));
         let _sub = cx.subscribe(&input, |s: &mut PickerState, _, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
@@ -503,7 +503,7 @@ pub fn picker(id: &'static str, on_pick: impl Fn(&str, &mut Window, &mut App) + 
         .h_full()
     };
     let body = if flat.is_empty() {
-        div().flex_1().pt_6().flex().justify_center().type_style(Type::Callout).text_color(t.text_secondary).child("No emoji found").into_any_element()
+        div().flex_1().pt_6().flex().justify_center().type_style(Type::Callout).text_color(t.text_secondary).child("Эмодзи не найдены").into_any_element()
     } else {
         div().flex_1().min_h_0().flex().justify_center().child(grid).into_any_element()
     };

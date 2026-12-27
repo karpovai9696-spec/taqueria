@@ -177,7 +177,7 @@ impl ReelsView {
             self.comments = None;
             return cx.notify();
         }
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Add a comment…"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Добавить комментарий…"));
         let sub = cx.subscribe_in(&input, window, |this, input, ev: &InputEvent, window, cx| {
             if let InputEvent::PressEnter { .. } = ev {
                 let text = input.read(cx).value().trim().to_string();
@@ -223,7 +223,7 @@ impl ReelsView {
                         Ok(real) => list[i] = real,
                         Err(e) => {
                             list.remove(i);
-                            crate::classic::shell::toast(cx, "Couldn't post comment", e, 3);
+                            crate::classic::shell::toast(cx, "Не удалось отправить комментарий", e, 3);
                         }
                     }
                 }
@@ -273,7 +273,7 @@ impl ReelsView {
                     }),
                     cx,
                 ),
-                None => ui::empty_state("message-circle", "No comments yet", "Start the conversation.", None, cx),
+                None => ui::empty_state("message-circle", "Комментариев пока нет", "Начни разговор.", None, cx),
             }],
             Some(l) => l
                 .iter()
@@ -305,8 +305,8 @@ impl ReelsView {
                                         .flex()
                                         .flex_row()
                                         .gap_3()
-                                        .when(likes > 0, |d| d.child(meta(format!("{likes} {}", if likes == 1 { "like" } else { "likes" }))))
-                                        .when(cm.replies > 0, |d| d.child(meta(format!("{} replies", cm.replies)))),
+                                        .when(likes > 0, |d| d.child(meta(format!("Нравится: {likes}"))))
+                                        .when(cm.replies > 0, |d| d.child(meta(format!("Ответов: {}", cm.replies)))),
                                 ),
                         )
                         .child(
@@ -346,11 +346,11 @@ impl ReelsView {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(div().absolute().left(px(12.)).child(IconButton::new("reel-c-close", "x").side(22.).color(t.text).tooltip("Close").on_click(cx.listener(|this, _, _, cx| {
+                        .child(div().absolute().left(px(12.)).child(IconButton::new("reel-c-close", "x").side(22.).color(t.text).tooltip("Закрыть").on_click(cx.listener(|this, _, _, cx| {
                             this.comments = None;
                             cx.notify();
                         }))))
-                        .child(div().type_style(Type::Headline).text_color(t.text).child("Comments")),
+                        .child(div().type_style(Type::Headline).text_color(t.text).child("Комментарии")),
                 )
                 .child(div().id("reel-c-list").flex_1().min_h_0().overflow_y_scroll().children(rows))
                 .child(
@@ -402,7 +402,7 @@ impl Render for ReelsView {
             } else if let Some(why) = self.error.clone() {
                 ui::error_state(why, crate::classic::widgets::retry(cx, |this, cx| this.load(false, cx)), cx)
             } else {
-                ui::empty_state("clapperboard", "No reels to show", "", None, cx)
+                ui::empty_state("clapperboard", "Пока нет рилсов", "", None, cx)
             };
             return root.child(body).into_any_element();
         };
@@ -514,14 +514,14 @@ impl Render for ReelsView {
             .flex_col()
             .items_center()
             .gap_4()
-            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-like", if liked { "heart-fill" } else { "heart" }).side(28.).color(if liked { t.heart } else { t.text }).tooltip(if liked { "Unlike" } else { "Like" }).on_click(move |_, _, cx| crate::classic::data::set_liked(cx, &pl, !liked))).child(count(likes)))
-            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-comments", "message-circle").side(28.).color(t.text).tooltip("Comment").on_click(cx.listener(|this, _, window, cx| this.open_comments(window, cx)))).child(count(p.comments)))
-            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-repost", "repeat-2").side(28.).color(if reposted { t.accent } else { t.text }).tooltip("Repost").on_click(move |_, _, cx| crate::classic::data::set_reposted(cx, &pr, !reposted))).child(count(p.reposts + reposted as u32)))
-            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-share", "send").side(28.).color(t.text).tooltip("Share").on_click(cx.listener(move |this, _, _, cx| {
+            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-like", if liked { "heart-fill" } else { "heart" }).side(28.).color(if liked { t.heart } else { t.text }).tooltip(if liked { "Убрать «Нравится»" } else { "Нравится" }).on_click(move |_, _, cx| crate::classic::data::set_liked(cx, &pl, !liked))).child(count(likes)))
+            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-comments", "message-circle").side(28.).color(t.text).tooltip("Комментировать").on_click(cx.listener(|this, _, window, cx| this.open_comments(window, cx)))).child(count(p.comments)))
+            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-repost", "repeat-2").side(28.).color(if reposted { t.accent } else { t.text }).tooltip("Репост").on_click(move |_, _, cx| crate::classic::data::set_reposted(cx, &pr, !reposted))).child(count(p.reposts + reposted as u32)))
+            .child(div().flex().flex_col().items_center().gap_1().child(IconButton::new("reel-share", "send").side(28.).color(t.text).tooltip("Поделиться").on_click(cx.listener(move |this, _, _, cx| {
                 this.sheet = Some(cx.new(|cx| Sheet::new(SheetKind::Share(ps.clone()), cx)));
                 cx.notify();
             }))).child(count(p.shares)))
-            .child(IconButton::new("reel-save", if saved { "bookmark-fill" } else { "bookmark" }).side(28.).color(t.text).tooltip(if saved { "Remove from saved" } else { "Save" }).on_click(move |_, _, cx| crate::classic::widgets::toggle_saved(cx, &psv)))
+            .child(IconButton::new("reel-save", if saved { "bookmark-fill" } else { "bookmark" }).side(28.).color(t.text).tooltip(if saved { "Убрать из сохранённого" } else { "Сохранить" }).on_click(move |_, _, cx| crate::classic::widgets::toggle_saved(cx, &psv)))
             // Volume: the speaker mutes; the bar beneath sets the level (drag or click).
             .child(
                 div()
@@ -529,7 +529,7 @@ impl Render for ReelsView {
                     .flex_col()
                     .items_center()
                     .gap_2()
-                    .child(IconButton::new("reel-mute", if volume == 0. { "volume-x" } else { "volume-2" }).side(24.).color(t.text).tooltip(if volume == 0. { "Unmute" } else { "Mute" }).on_click(cx.listener(move |_, _, _, cx| {
+                    .child(IconButton::new("reel-mute", if volume == 0. { "volume-x" } else { "volume-2" }).side(24.).color(t.text).tooltip(if volume == 0. { "Включить звук" } else { "Отключить звук" }).on_click(cx.listener(move |_, _, _, cx| {
                         crate::classic::media::toggle_mute(cx, &key);
                         cx.notify();
                     })))
@@ -655,14 +655,14 @@ impl Render for ExploreView {
             .flex()
             .flex_col()
             .items_center()
-            .child(div().w(px(grid_w)).pt(px(32.)).pb_4().type_style(Type::Title1).text_color(t.text).child("Explore"))
+            .child(div().w(px(grid_w)).pt(px(32.)).pb_4().type_style(Type::Title1).text_color(t.text).child("Интересное"))
             .child(if posts.is_empty() {
                 if self.loading {
                     crate::classic::widgets::slow_skeleton("explore-skel", window, cx, |cx| crate::classic::profile::grid_skeleton(cols, tile_w, tile_h, cx))
                 } else if let Some(why) = self.error.clone() {
                     ui::error_state(why, crate::classic::widgets::retry(cx, |this, cx| this.load(false, cx)), cx)
                 } else {
-                    ui::empty_state("search", "Nothing to explore", "Check back in a bit.", None, cx)
+                    ui::empty_state("search", "Пока нечего показать", "Загляни чуть позже.", None, cx)
                 }
             } else {
                 let grid = crate::classic::profile::post_grid_cols("explore", &posts, cols, tile_w, tile_h, window, cx);
@@ -681,7 +681,7 @@ impl Render for ExploreView {
                         .type_style(Type::CalloutStrong)
                         .text_color(t.text)
                         .on_click(cx.listener(|this, _, _, cx| this.load(true, cx)))
-                        .child(if self.loading { "Loading…" } else { "Load more" }),
+                        .child(if self.loading { "Загрузка…" } else { "Загрузить ещё" }),
                 )
             })
     }

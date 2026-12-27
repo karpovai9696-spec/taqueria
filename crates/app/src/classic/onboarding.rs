@@ -140,10 +140,10 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
             }
             let line = staged("ob0-line".into(), 120 + WORD.len() as u64 * 50 + 80, Spring::MORPH, window, cx);
             parts.push(div().flex().flex_col().items_center().gap(px(6.)).child(word).child(div().h(px(5.)).w(px(180. * line.max(0.))).rounded(radius::FULL).bg(salsa())).into_any_element());
-            parts.push(div().type_style(Type::Title2).text_color(t.text).child("Instagram, made for your PC.").into_any_element());
-            parts.push(body("Opens instantly, stays light on memory next to your games, and rings when someone calls.".into()).into_any_element());
-            parts.push(primary("ob-start", "Get started").on_click(cx.listener(|this, _, _, cx| go(Some(1), this, cx))).into_any_element());
-            parts.push(div().type_style(Type::Caption).text_color(t.text_tertiary).child("Takes about a minute.").into_any_element());
+            parts.push(div().type_style(Type::Title2).text_color(t.text).child("Instagram для твоего ПК.").into_any_element());
+            parts.push(body("Открывается мгновенно, не нагружает память рядом с играми и звонит, когда тебе звонят.".into()).into_any_element());
+            parts.push(primary("ob-start", "Начать").on_click(cx.listener(|this, _, _, cx| go(Some(1), this, cx))).into_any_element());
+            parts.push(div().type_style(Type::Caption).text_color(t.text_tertiary).child("Займёт около минуты.").into_any_element());
         }
         1 => match signed_in(cx) {
             Some(me) => {
@@ -162,21 +162,21 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
                         .child(div().size(px(size * pop.max(0.))).rounded(radius::FULL).overflow_hidden().child(user_avatar(&me, size * pop.max(0.01), window, cx)))
                         .into_any_element(),
                 );
-                parts.push(title(&format!("Hey, {}", me.username)).into_any_element());
-                parts.push(body("You're signed in. Instagram keeps the session in a sealed WebView2 profile for this account only.".into()).into_any_element());
-                parts.push(primary("ob-next1", "Continue").on_click(cx.listener(|this, _, _, cx| go(Some(2), this, cx))).into_any_element());
+                parts.push(title(&format!("Привет, {}", me.username)).into_any_element());
+                parts.push(body("Ты вошёл. Instagram хранит сессию в изолированном профиле WebView2 только для этого аккаунта.".into()).into_any_element());
+                parts.push(primary("ob-next1", "Продолжить").on_click(cx.listener(|this, _, _, cx| go(Some(2), this, cx))).into_any_element());
             }
             None => {
                 parts.push(div().size(px(96.)).rounded(radius::FULL).bg(t.surface3).flex().items_center().justify_center().child(icon("lock", 36., t.text)).into_any_element());
-                parts.push(title("Sign in to Instagram").into_any_element());
-                parts.push(body("The sign-in window is Instagram's own page. taqueria never sees your password.".into()).into_any_element());
-                parts.push(primary("ob-login", "Open Instagram sign-in").on_click(cx.listener(|_, _, _, cx| cx.global::<crate::classic::data::Data>().0.clone().log_in())).into_any_element());
-                parts.push(div().type_style(Type::Caption).text_color(t.text_tertiary).child("This moves on by itself once you're in.").into_any_element());
+                parts.push(title("Войти в Instagram").into_any_element());
+                parts.push(body("Окно входа — родная страница Instagram. taqueria никогда не видит твой пароль.".into()).into_any_element());
+                parts.push(primary("ob-login", "Открыть страницу входа").on_click(cx.listener(|_, _, _, cx| cx.global::<crate::classic::data::Data>().0.clone().log_in())).into_any_element());
+                parts.push(div().type_style(Type::Caption).text_color(t.text_tertiary).child("Дальше всё пойдёт само, как только войдёшь.").into_any_element());
             }
         },
         2 => {
-            parts.push(title("Your accounts").into_any_element());
-            parts.push(body("Add every account you use. The default one opens when taqueria starts with Windows.".into()).into_any_element());
+            parts.push(title("Твои аккаунты").into_any_element());
+            parts.push(body("Добавь все аккаунты, которыми пользуешься. Аккаунт по умолчанию открывается при запуске taqueria вместе с Windows.".into()).into_any_element());
             let (current, default) = (crate::classic::settings::account(), crate::classic::settings::default_account());
             let me = signed_in(cx);
             let mut list = div().w(px(360.)).p(px(6.)).rounded(radius::XL).bg(t.surface2.opacity(0.85)).flex().flex_col();
@@ -186,7 +186,7 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
                 let name = match (&me, here) {
                     (Some(m), true) => m.username.to_string(),
                     _ if !username.is_empty() => username,
-                    _ => "Not signed in yet".into(),
+                    _ => "Вход ещё не выполнен".into(),
                 };
                 let is_default = acct == default;
                 let face = match (&me, here) {
@@ -195,7 +195,7 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
                 };
                 let pick = acct.clone();
                 let badge = if is_default {
-                    div().px(px(10.)).h(px(26.)).rounded(radius::FULL).bg(salsa().opacity(0.18)).flex().items_center().type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(salsa()).child("Default").into_any_element()
+                    div().px(px(10.)).h(px(26.)).rounded(radius::FULL).bg(salsa().opacity(0.18)).flex().items_center().type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(salsa()).child("По умолчанию").into_any_element()
                 } else {
                     Pressable::new(id(format!("ob-def-{acct}")))
                         .radius(radius::FULL)
@@ -203,7 +203,7 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
                         .h(px(26.))
                         .flex()
                         .items_center()
-                        .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Make default"))
+                        .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Сделать по умолчанию"))
                         .on_click(cx.listener(move |_, _, _, cx| {
                             crate::classic::settings::set_str("default_account", &pick);
                             cx.notify();
@@ -225,24 +225,24 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
                     .items_center()
                     .gap(px(12.))
                     .child(div().size(px(40.)).rounded(radius::FULL).border_1().border_color(t.border).flex().items_center().justify_center().child(icon("plus", 18., cream())))
-                    .child(div().type_style(Type::BodyStrong).text_color(t.text).child("Add another account"))
+                    .child(div().type_style(Type::BodyStrong).text_color(t.text).child("Добавить ещё аккаунт"))
                     // Accounts are one process each: restart as the new one, which resumes here after signing in.
                     .on_click(|_, _, cx| {
                         let new_id = format!("a{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
                         crate::classic::settings::set_onboard_step(Some(1));
                         match crate::classic::settings::switch_to(&new_id) {
                             Ok(()) => cx.quit(),
-                            Err(e) => crate::classic::shell::toast(cx, "Couldn't add an account", e.to_string(), 3),
+                            Err(e) => crate::classic::shell::toast(cx, "Не удалось добавить аккаунт", e.to_string(), 3),
                         }
                     }),
             ));
             parts.push(list.into_any_element());
-            parts.push(primary("ob-next2", "Continue").on_click(cx.listener(|this, _, _, cx| go(Some(3), this, cx))).into_any_element());
+            parts.push(primary("ob-next2", "Продолжить").on_click(cx.listener(|this, _, _, cx| go(Some(3), this, cx))).into_any_element());
         }
         3 => {
             parts.push(div().size(px(96.)).rounded(radius::FULL).bg(t.surface3).flex().items_center().justify_center().child(icon("hard-drive", 36., t.text)).into_any_element());
-            parts.push(title("Where should the cache live?").into_any_element());
-            parts.push(body("taqueria keeps images and your inbox on disk so it opens instantly. Put it on whichever drive has room.".into()).into_any_element());
+            parts.push(title("Где хранить кэш?").into_any_element());
+            parts.push(body("taqueria хранит картинки и входящие на диске, чтобы открываться мгновенно. Выбери диск, где есть место.".into()).into_any_element());
             let dir = crate::classic::settings::cache_dir();
             parts.push(
                 Pressable::new("ob-cache")
@@ -257,17 +257,17 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
                     .gap(px(12.))
                     .child(icon("folder", 20., amber()))
                     .child(div().flex_1().min_w_0().truncate().type_style(Type::Callout).text_color(t.text).child(dir.display().to_string()))
-                    .child(div().type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(t.text_secondary).child("Change"))
+                    .child(div().type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(t.text_secondary).child("Изменить"))
                     .on_click(|_, _, cx| crate::classic::shell::move_cache(true, cx))
                     .into_any_element(),
             );
-            parts.push(primary("ob-next3", "Continue").on_click(cx.listener(|this, _, _, cx| go(Some(4), this, cx))).into_any_element());
+            parts.push(primary("ob-next3", "Продолжить").on_click(cx.listener(|this, _, _, cx| go(Some(4), this, cx))).into_any_element());
         }
         _ => {
             let pop = staged("ob3-pop".into(), 60, Spring::JELLY, window, cx);
             parts.push(div().size(px(96.)).flex().items_center().justify_center().child(div().size(px(96. * pop.max(0.))).rounded(radius::FULL).bg(cream()).flex().items_center().justify_center().child(icon("circle-check", 44. * pop.max(0.01), ink_on_cream()))).into_any_element());
-            parts.push(title("You're all set").into_any_element());
-            let tips = [("Ctrl K", "Jump to anyone or anything"), ("Ctrl R", "Refresh the feed"), ("F1", "Every shortcut"), ("×", "Closing keeps taqueria in the tray, so calls still ring")];
+            parts.push(title("Всё готово").into_any_element());
+            let tips = [("Ctrl K", "Перейти к кому угодно и чему угодно"), ("Ctrl R", "Обновить ленту"), ("F1", "Все горячие клавиши"), ("×", "После закрытия taqueria остаётся в трее, так что звонки всё ещё приходят")];
             let mut col = div().w(px(360.)).flex().flex_col().gap(px(8.));
             for (i, (key, what)) in tips.into_iter().enumerate() {
                 let p = staged(format!("ob3-tip{i}"), 220 + i as u64 * STAGGER_MS, POP, window, cx);
@@ -283,12 +283,12 @@ pub fn view(step: u8, window: &mut Window, cx: &mut Context<AppView>) -> AnyElem
                 ));
             }
             parts.push(col.into_any_element());
-            parts.push(body("You can replay this any time from More.".into()).into_any_element());
-            parts.push(primary("ob-done", "Start using taqueria").on_click(cx.listener(|this, _, _, cx| go(None, this, cx))).into_any_element());
+            parts.push(body("Это руководство можно перезапустить в любой момент в разделе «Ещё».".into()).into_any_element());
+            parts.push(primary("ob-done", "Начать пользоваться taqueria").on_click(cx.listener(|this, _, _, cx| go(None, this, cx))).into_any_element());
         }
     }
     if (1..STEPS).contains(&step) {
-        parts.push(quiet("ob-back", "Back").on_click(cx.listener(move |this, _, _, cx| go(Some(step - 1), this, cx))).into_any_element());
+        parts.push(quiet("ob-back", "Назад").on_click(cx.listener(move |this, _, _, cx| go(Some(step - 1), this, cx))).into_any_element());
     }
 
     let mut column = div().w(px(460.)).flex().flex_col().items_center().gap(px(18.));

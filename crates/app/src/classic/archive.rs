@@ -35,7 +35,7 @@ const GAP: f32 = 4.;
 
 impl Archive {
     pub fn new(pick: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let title = cx.new(|cx| InputState::new(window, cx).placeholder("Highlights".to_owned()));
+        let title = cx.new(|cx| InputState::new(window, cx).placeholder("Актуальное".to_owned()));
         let data = cx.global::<Data>().0.clone();
         // Days first, then each day's stories in turn so the grid fills in as they come.
         let load = cx.spawn(async move |this, cx| {
@@ -108,7 +108,7 @@ impl Archive {
         let Some(picks) = self.picks.as_ref().filter(|p| !p.is_empty() && !self.saving) else { return };
         let ids: Vec<String> = picks.iter().map(|&i| self.stories[i].id.clone()).collect();
         let title = self.title.read(cx).value().trim().to_string();
-        let title = if title.is_empty() { "Highlights".to_owned() } else { title };
+        let title = if title.is_empty() { "Актуальное".to_owned() } else { title };
         self.saving = true;
         let data = cx.global::<Data>().0.clone();
         cx.spawn(async move |this, cx| {
@@ -117,11 +117,11 @@ impl Archive {
                 v.saving = false;
                 match result {
                     Ok(()) => {
-                        crate::classic::shell::toast(cx, "Highlight added", "", 0);
+                        crate::classic::shell::toast(cx, "Актуальное добавлено", "", 0);
                         crate::classic::profile::reload(cx);
                         v.close(cx);
                     }
-                    Err(e) => crate::classic::shell::toast(cx, "Couldn't add the highlight", e, 3),
+                    Err(e) => crate::classic::shell::toast(cx, "Не удалось добавить актуальное", e, 3),
                 }
                 cx.notify();
             })
@@ -207,11 +207,11 @@ impl Render for Archive {
         let status = if !self.stories.is_empty() {
             None
         } else if let Some(e) = &self.error {
-            Some(format!("Couldn't load your archive: {e}"))
+            Some(format!("Не удалось загрузить архив: {e}"))
         } else if self.loading {
-            Some("Loading your archive…".to_owned())
+            Some("Загружаем архив…".to_owned())
         } else {
-            Some("No archived stories yet".to_owned())
+            Some("В архиве пока нет историй".to_owned())
         };
 
         let button = |id: &'static str, label: &'static str, primary: bool| {
@@ -229,9 +229,9 @@ impl Render for Archive {
             .flex_row()
             .items_center()
             .gap_2()
-            .child(div().flex_1().type_style(Type::Title2).text_color(t.text).child(if picking { "New highlight" } else { "Archive" }))
+            .child(div().flex_1().type_style(Type::Title2).text_color(t.text).child(if picking { "Новый актуальный" } else { "Архив" }))
             .when(!picking, |d| {
-                d.child(button("archive-new", "New highlight", false).on_click(cx.listener(|this, _, _, cx| {
+                d.child(button("archive-new", "Новый актуальный", false).on_click(cx.listener(|this, _, _, cx| {
                     this.picks = Some(Vec::new());
                     cx.notify();
                 })))
@@ -254,9 +254,9 @@ impl Render for Archive {
                 .items_center()
                 .gap_2()
                 .child(div().flex_1().h(px(38.)).px_3().rounded(radius::LG).border_1().border_color(t.border_subtle).bg(t.surface1).flex().items_center().type_style(Type::Body).child(Input::new(&self.title)))
-                .child(div().type_style(Type::Callout).text_color(t.text_secondary).child(if n == 0 { "Pick stories".to_owned() } else { format!("{n} picked") }))
+                .child(div().type_style(Type::Callout).text_color(t.text_secondary).child(if n == 0 { "Выбери истории".to_owned() } else { format!("Выбрано: {n}") }))
                 .child(
-                    button("archive-create", if self.saving { "Adding…" } else { "Add" }, true)
+                    button("archive-create", if self.saving { "Добавляем…" } else { "Добавить" }, true)
                         .when(n == 0, |d| d.opacity(0.5))
                         .on_click(cx.listener(|this, _, _, cx| this.create(cx))),
                 )

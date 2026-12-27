@@ -96,15 +96,15 @@ enum Nav {
 /// (target, icon, active icon, label). An empty icon is the profile avatar.
 type NavItem = (Nav, &'static str, &'static str, &'static str);
 const NAV: [NavItem; 7] = [
-    (Nav::Go(Section::Home), "house", "house-fill", "Home"),
-    (Nav::Go(Section::Explore), "grid-3x3", "grid-3x3-fill", "Explore"),
+    (Nav::Go(Section::Home), "house", "house-fill", "Главная"),
+    (Nav::Go(Section::Explore), "grid-3x3", "grid-3x3-fill", "Интересное"),
     (Nav::Go(Section::Reels), "clapperboard", "clapperboard-fill", "Reels"),
-    (Nav::Go(Section::Messages), "send", "send-fill", "Messages"),
-    (Nav::Panel(Panel::Search), "search", "search-bold", "Search"),
-    (Nav::Panel(Panel::Notifications), "heart", "heart-fill", "Notifications"),
-    (Nav::Go(Section::Profile), "", "", "Profile"),
+    (Nav::Go(Section::Messages), "send", "send-fill", "Сообщения"),
+    (Nav::Panel(Panel::Search), "search", "search-bold", "Поиск"),
+    (Nav::Panel(Panel::Notifications), "heart", "heart-fill", "Уведомления"),
+    (Nav::Go(Section::Profile), "", "", "Профиль"),
 ];
-const MORE: NavItem = (Nav::More, "menu", "menu-bold", "More");
+const MORE: NavItem = (Nav::More, "menu", "menu-bold", "Ещё");
 
 /// Red count pill (Messages nav item and pill).
 fn count_badge(n: u32, t: &Theme) -> gpui_kit::Div {
@@ -176,7 +176,7 @@ pub fn open_username(cx: &mut gpui_kit::App, name: &str) {
             crate::classic::data::refresh_users(cx);
             match hits.into_iter().find(|&id| crate::classic::data::user(cx, id).username.eq_ignore_ascii_case(&name)) {
                 Some(id) => open_profile(cx, id),
-                None => toast(cx, "Couldn't find that account", format!("@{name}"), 3),
+                None => toast(cx, "Не удалось найти этот аккаунт", format!("@{name}"), 3),
             }
         });
     })
@@ -232,7 +232,7 @@ pub fn toast(cx: &mut gpui_kit::App, title: impl Into<SharedString>, body: impl 
 /// Move the disk cache: a folder picker (`pick`), else back to the default; the move runs in the
 /// background and ends with a toast.
 pub fn move_cache(pick: bool, cx: &mut gpui_kit::App) {
-    let picked = pick.then(|| cx.prompt_for_paths(gpui_kit::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Keep the cache here".into()) }));
+    let picked = pick.then(|| cx.prompt_for_paths(gpui_kit::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Хранить кэш здесь".into()) }));
     cx.spawn(async move |cx| {
         let dir = match picked {
             Some(p) => {
@@ -245,8 +245,8 @@ pub fn move_cache(pick: bool, cx: &mut gpui_kit::App) {
         let r = cx.background_executor().spawn(async move { crate::classic::settings::move_cache(dir) }).await;
         cx.update(|cx| {
             match r {
-                Ok(p) => toast(cx, "Cache moved", p.display().to_string(), 1),
-                Err(e) => toast(cx, "Couldn't move the cache", e, 3),
+                Ok(p) => toast(cx, "Кэш перенесён", p.display().to_string(), 1),
+                Err(e) => toast(cx, "Не удалось перенести кэш", e, 3),
             }
             cx.refresh_windows();
         });
@@ -708,7 +708,7 @@ impl AppView {
         const W: f32 = 600.;
         let body = match &self.suggested {
             None => div().h(px(200.)).into_any_element(),
-            Some(p) if p.is_empty() => ui::empty_state("user", "No suggestions right now", "Check back in a bit.", None, cx),
+            Some(p) if p.is_empty() => ui::empty_state("user", "Пока нет рекомендаций", "Загляни чуть позже.", None, cx),
             Some(people) => {
                 let mut col = div().w(px(W)).flex().flex_col();
                 for (i, s) in people.iter().enumerate() {
@@ -733,7 +733,7 @@ impl AppView {
                                     .flex_col()
                                     .child(crate::classic::widgets::profile_link(gpui_kit::ElementId::NamedInteger("sugg-name".into(), u.id), u.id, div().type_style(Type::BodyStrong).text_color(t.text).truncate().child(u.username.clone())))
                                     .when(!u.name.is_empty(), |d| d.child(div().type_style(Type::Body).text_color(t.text_secondary).truncate().child(u.name.clone())))
-                                    .child(div().type_style(Type::Caption).text_color(t.text_secondary).truncate().child(if s.context.is_empty() { "Suggested for you".to_owned() } else { s.context.clone() })),
+                                    .child(div().type_style(Type::Caption).text_color(t.text_secondary).truncate().child(if s.context.is_empty() { "Рекомендуемое для вас".to_owned() } else { s.context.clone() })),
                             )
                             .child(crate::classic::widgets::follow_toggle(gpui_kit::ElementId::NamedInteger("sugg-follow".into(), u.id), u.id, false, false, true, cx)),
                     );
@@ -748,7 +748,7 @@ impl AppView {
             .flex()
             .flex_col()
             .items_center()
-            .child(div().w(px(W)).pt(px(36.)).pb(px(16.)).type_style(Type::Headline).text_color(t.text).child("Suggested"))
+            .child(div().w(px(W)).pt(px(36.)).pb(px(16.)).type_style(Type::Headline).text_color(t.text).child("Рекомендуемое"))
             .child(body)
             .child(div().h(px(48.)))
             .into_any_element()
@@ -775,14 +775,14 @@ impl AppView {
                     cx,
                 )
                 }
-                None => ui::empty_state("bookmark", "No posts here", "", None, cx),
+                None => ui::empty_state("bookmark", "Здесь нет публикаций", "", None, cx),
             },
             // Your comments: the post's thumbnail, what you wrote, whose post and when.
             Some(p) if key == crate::classic::data::CollectionKey::Commented => {
                 let list = std::sync::Arc::new(p.clone());
                 let rows = p.iter().zip(&self.my_comments).enumerate().map(|(i, (post, (text, ago)))| {
                     let (list, author) = (list.clone(), crate::classic::data::user(cx, post.user).username.to_string());
-                    let on = if author.is_empty() { format!("on a post · {ago}") } else { format!("on {author}'s post · {ago}") };
+                    let on = if author.is_empty() { format!("к публикации · {ago}") } else { format!("к публикации {author} · {ago}") };
                     Pressable::new(gpui_kit::ElementId::NamedInteger("my-comment".into(), i as u64))
                         .radius(radius::MD)
                         .px(px(12.))
@@ -812,9 +812,9 @@ impl AppView {
         };
         // Your activity: Likes and Comments, like Instagram's own page.
         let activity = matches!(key, crate::classic::data::CollectionKey::Liked | crate::classic::data::CollectionKey::Commented);
-        let tab = |label: &'static str, k: crate::classic::data::CollectionKey| {
+        let tab = |id: &'static str, label: &'static str, k: crate::classic::data::CollectionKey| {
             let on = key == k;
-            Pressable::new(SharedString::from(format!("activity-{label}")))
+            Pressable::new(SharedString::from(format!("activity-{id}")))
                 .radius(radius::FULL)
                 .fill(if on { t.text } else { t.surface3 })
                 .h(px(32.))
@@ -825,9 +825,9 @@ impl AppView {
                 .child(div().type_style(Type::BodyStrong).text_color(if on { t.surface1 } else { t.text }).child(label))
         };
         let count = posts.as_ref().filter(|p| !p.is_empty()).map(|p| match key {
-            crate::classic::data::CollectionKey::Liked => format!("{} posts you liked", p.len()),
-            crate::classic::data::CollectionKey::Commented => format!("{} of your comments", p.len()),
-            _ => format!("Top {} posts", p.len()),
+            crate::classic::data::CollectionKey::Liked => format!("Понравившиеся публикации: {}", p.len()),
+            crate::classic::data::CollectionKey::Commented => format!("Твои комментарии: {}", p.len()),
+            _ => format!("Популярные публикации: {}", p.len()),
         });
         div()
             .id("collection")
@@ -845,11 +845,11 @@ impl AppView {
                     .flex_col()
                     .gap_1()
                     .child(div().type_style(Type::Title1).font_weight(FontWeight::SEMIBOLD).text_color(t.text).child(key.title()))
-                    .when(activity && !ui::ink::theme::hosting(), |d| d.child(div().mt_3().mb_2().flex().flex_row().gap_2().child(tab("Likes", crate::classic::data::CollectionKey::Liked)).child(tab("Comments", crate::classic::data::CollectionKey::Commented))))
+                    .when(activity && !ui::ink::theme::hosting(), |d| d.child(div().mt_3().mb_2().flex().flex_row().gap_2().child(tab("Likes", "Нравится", crate::classic::data::CollectionKey::Liked)).child(tab("Comments", "Комментарии", crate::classic::data::CollectionKey::Commented))))
                     // The new interface: its segmented control (the same one Profile's tabs use).
                     .when(activity && ui::ink::theme::hosting(), |d| {
                         let at = (key == crate::classic::data::CollectionKey::Commented) as usize;
-                        d.child(div().mt_3().mb_2().child(ui::ink::segmented("activity-tabs", &["Likes", "Comments"], at, |ix, _, cx| {
+                        d.child(div().mt_3().mb_2().child(ui::ink::segmented("activity-tabs", &["Нравится", "Комментарии"], at, |ix, _, cx| {
                             open_collection(cx, if ix == 0 { crate::classic::data::CollectionKey::Liked } else { crate::classic::data::CollectionKey::Commented })
                         }, window, cx)))
                     })
@@ -998,7 +998,7 @@ impl AppView {
         }
         let t = theme(cx).clone();
         let out = self.banner_kind == net::health::Health::LoggedOut;
-        let (text, action) = if out { ("You've been logged out", "Log in") } else { ("You're offline", "Reconnect") };
+        let (text, action) = if out { ("Ты вышел из аккаунта", "Войти") } else { ("Нет сети", "Переподключиться") };
         Some(
             div()
                 .absolute()
@@ -1049,14 +1049,14 @@ impl AppView {
         let switch = |id: String| {
             move |_: &gpui_kit::ClickEvent, _: &mut Window, cx: &mut gpui_kit::App| match crate::classic::settings::switch_to(&id) {
                 Ok(()) => cx.quit(),
-                Err(e) => toast(cx, "Couldn't switch accounts", e.to_string(), 3),
+                Err(e) => toast(cx, "Не удалось сменить аккаунт", e.to_string(), 3),
             }
         };
         let rows: Vec<AnyElement> = crate::classic::settings::accounts()
             .into_iter()
             .map(|(id, username)| {
                 let here = id == current;
-                let name = if here { me.username.to_string() } else if username.is_empty() { "Account".to_owned() } else { username.clone() };
+                let name = if here { me.username.to_string() } else if username.is_empty() { "Аккаунт".to_owned() } else { username.clone() };
                 let row = ui::Pressable::new(gpui_kit::ElementId::Name(format!("acct-{id}").into()))
                     .radius(radius::LG)
                     .h(px(56.))
@@ -1099,7 +1099,7 @@ impl AppView {
                         .flex_col()
                         .gap_1()
                         .on_click(|_, _, cx| cx.stop_propagation())
-                        .child(div().pb_2().flex().justify_center().type_style(Type::Headline).text_color(t.text).child("Switch accounts"))
+                        .child(div().pb_2().flex().justify_center().type_style(Type::Headline).text_color(t.text).child("Сменить аккаунт"))
                         .children(rows)
                         .child(div().my_2().h(px(1.)).bg(t.border_subtle))
                         .child(
@@ -1110,7 +1110,7 @@ impl AppView {
                                 .flex()
                                 .items_center()
                                 .on_click(switch(new_id))
-                                .child(div().type_style(Type::BodyStrong).text_color(t.accent).child("Add account")),
+                                .child(div().type_style(Type::BodyStrong).text_color(t.accent).child("Добавить аккаунт")),
                         ),
                 )
                 .into_any_element(),
@@ -1198,7 +1198,7 @@ impl AppView {
         window.set_rem_size(gpui_kit::px(16. * ui::zoom::zoom()));
         self.feed.update(cx, |f, _| f.on_zoom());
         self.messages.update(cx, |m, _| m.on_zoom());
-        toast(cx, format!("Zoom {:.0}%", ui::zoom::zoom() * 100.), "Ctrl + / Ctrl - · Ctrl 0 resets", 2);
+        toast(cx, format!("Масштаб {:.0}%", ui::zoom::zoom() * 100.), "Ctrl + / Ctrl - · Ctrl 0 — сброс", 2);
         window.refresh();
         cx.notify();
     }
@@ -1242,13 +1242,13 @@ impl AppView {
                 let on = !crate::classic::settings::calm_feed();
                 crate::classic::settings::set("calm_feed", on);
                 window.dispatch_action(Box::new(RefreshFeed), cx);
-                toast(cx, if on { "Calm feed on" } else { "Calm feed off" }, if on { "Photos from people you follow, nothing else" } else { "Reels and suggestions are back" }, 2);
+                toast(cx, if on { "Спокойная лента включена" } else { "Спокойная лента выключена" }, if on { "Только фото людей, на которых ты подписан" } else { "Reels и рекомендации снова здесь" }, 2);
             }
             11 => {
                 let on = !crate::classic::settings::game_mode();
                 crate::classic::settings::set("game_mode", on);
                 net::taskbar::GAME_MODE.store(on, std::sync::atomic::Ordering::Relaxed);
-                toast(cx, if on { "Game mode on" } else { "Game mode off" }, if on { "Quiet while a fullscreen game runs" } else { "Pop-ups show during games too" }, 2);
+                toast(cx, if on { "Игровой режим включён" } else { "Игровой режим выключен" }, if on { "Тишина, пока запущена игра в полноэкранном режиме" } else { "Уведомления показываются и во время игр" }, 2);
             }
             13 => crate::switch_interface(crate::settings::Interface::New, cx),
             _ => {}
@@ -1513,9 +1513,9 @@ impl AppView {
                         .flex_col()
                         .gap(px(8.))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(div().type_style(Type::Headline).text_color(t.text).child(format!("taqueria {version} is ready")))
+                        .child(div().type_style(Type::Headline).text_color(t.text).child(format!("taqueria {version} готова к установке")))
                         .when(!notes.is_empty(), |d| {
-                            d.child(div().mt(px(4.)).type_style(Type::CalloutStrong).text_color(t.text).child("What's new")).child(
+                            d.child(div().mt(px(4.)).type_style(Type::CalloutStrong).text_color(t.text).child("Что нового")).child(
                                 div()
                                     .id("update-notes")
                                     .max_h(px(220.))
@@ -1535,7 +1535,7 @@ impl AppView {
                                     })),
                             )
                         })
-                        .child(div().mt(px(4.)).type_style(Type::Body).text_color(t.text_secondary).child("It's downloaded and verified. Restart to install it; your sign-ins and settings stay."))
+                        .child(div().mt(px(4.)).type_style(Type::Body).text_color(t.text_secondary).child("Обновление скачано и проверено. Перезапусти приложение, чтобы установить его, — вход и настройки сохранятся."))
                         .child(
                             div()
                                 .mt(px(12.))
@@ -1543,11 +1543,11 @@ impl AppView {
                                 .flex_row()
                                 .justify_end()
                                 .gap(px(8.))
-                                .child(button("update-later", "Later", t.surface2, t.text).on_click(cx.listener(|this, _, _, cx| {
+                                .child(button("update-later", "Позже", t.surface2, t.text).on_click(cx.listener(|this, _, _, cx| {
                                     this.update_prompt = false;
                                     cx.notify();
                                 })))
-                                .child(button("update-now", "Restart now", t.accent_fill, t.on_accent_fill).on_click(move |_, _, cx| restart_to_update(&setup, cx))),
+                                .child(button("update-now", "Перезапустить сейчас", t.accent_fill, t.on_accent_fill).on_click(move |_, _, cx| restart_to_update(&setup, cx))),
                         ),
                 )
                 .into_any_element(),
@@ -1562,42 +1562,42 @@ impl AppView {
         let t = theme(cx).clone();
         type Rows = &'static [(&'static str, &'static str)];
         const GENERAL: Rows = &[
-            ("Ctrl+K", "Search people and conversations"),
-            ("/", "Search"),
-            ("N", "Notifications"),
-            ("Shift+? or F1", "Keyboard shortcuts"),
-            ("Esc", "Close"),
-            ("Enter", "Send message"),
-            ("Shift+Enter", "New line in a message"),
-            ("Ctrl+Shift+L", "Switch appearance"),
-            ("F11", "Slow motion"),
-            ("F12", "Frame-time overlay"),
+            ("Ctrl+K", "Искать людей и переписки"),
+            ("/", "Поиск"),
+            ("N", "Уведомления"),
+            ("Shift+? / F1", "Горячие клавиши"),
+            ("Esc", "Закрыть"),
+            ("Enter", "Отправить сообщение"),
+            ("Shift+Enter", "Новая строка в сообщении"),
+            ("Ctrl+Shift+L", "Сменить оформление"),
+            ("F11", "Замедленное движение"),
+            ("F12", "Оверлей времени кадра"),
         ];
         const FEED: Rows = &[
-            ("J / K", "Next / previous post"),
-            ("L", "Like or unlike"),
-            ("S", "Save or unsave"),
-            ("C or Enter", "Open post"),
-            ("M", "Mute or unmute video"),
-            ("Space", "Play or pause video"),
+            ("J / K", "Следующая / предыдущая публикация"),
+            ("L", "Поставить или убрать «Нравится»"),
+            ("S", "Сохранить или убрать из сохранённого"),
+            ("C / Enter", "Открыть публикацию"),
+            ("M", "Выключить или включить звук видео"),
+            ("Space", "Воспроизвести видео или поставить на паузу"),
         ];
-        const PROFILE: Rows = &[("Arrow keys", "Move across posts"), ("Enter", "Open post")];
+        const PROFILE: Rows = &[("Стрелки", "Перемещаться по публикациям"), ("Enter", "Открыть публикацию")];
         const CHATS: Rows = &[
-            ("Alt+Up / Down", "Previous / next chat"),
-            ("Alt+R", "Reply to the last message"),
-            ("Alt+L", "Heart the last message"),
-            ("Alt+F", "Forward the last message"),
-            ("Alt+E", "Edit your last message"),
-            ("Ctrl+N", "New message"),
-            ("Ctrl+F", "Search in the chat"),
-            ("Ctrl+Shift+P", "Pin or unpin the chat"),
-            ("Ctrl+Shift+M", "Mute or unmute the chat"),
+            ("Alt+Up / Down", "Предыдущий / следующий чат"),
+            ("Alt+R", "Ответить на последнее сообщение"),
+            ("Alt+L", "Поставить «Нравится» последнему сообщению"),
+            ("Alt+F", "Переслать последнее сообщение"),
+            ("Alt+E", "Редактировать своё последнее сообщение"),
+            ("Ctrl+N", "Новое сообщение"),
+            ("Ctrl+F", "Поиск в переписке"),
+            ("Ctrl+Shift+P", "Закрепить или открепить переписку"),
+            ("Ctrl+Shift+M", "Выключить или включить звук переписки"),
         ];
         const POST: Rows = &[
-            ("Left / Right", "Previous / next post or photo"),
-            ("L", "Like or unlike"),
-            ("S", "Save or unsave"),
-            ("Esc", "Close"),
+            ("Left / Right", "Предыдущая / следующая публикация или фото"),
+            ("L", "Поставить или убрать «Нравится»"),
+            ("S", "Сохранить или убрать из сохранённого"),
+            ("Esc", "Закрыть"),
         ];
         let group = |title: &'static str, rows: Rows| {
             div()
@@ -1641,16 +1641,16 @@ impl AppView {
                         .flex_col()
                         .gap(px(10.))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .child(div().mb(px(6.)).type_style(Type::Title2).text_color(t.text).child("Keyboard shortcuts"))
+                        .child(div().mb(px(6.)).type_style(Type::Title2).text_color(t.text).child("Горячие клавиши"))
                         .child(
                             div()
                                 .flex()
                                 .flex_row()
                                 .items_start()
                                 .gap(px(32.))
-                                .child(div().flex_1().child(group("General", GENERAL)))
-                                .child(div().flex_1().flex().flex_col().gap(px(20.)).child(group("Feed", FEED)).child(group("Chats", CHATS)))
-                                .child(div().flex_1().flex().flex_col().gap(px(20.)).child(group("Profile", PROFILE)).child(group("Post", POST))),
+                                .child(div().flex_1().child(group("Общее", GENERAL)))
+                                .child(div().flex_1().flex().flex_col().gap(px(20.)).child(group("Лента", FEED)).child(group("Переписки", CHATS)))
+                                .child(div().flex_1().flex().flex_col().gap(px(20.)).child(group("Профиль", PROFILE)).child(group("Публикация", POST))),
                         ),
                 )
                 .into_any_element(),
@@ -1662,7 +1662,7 @@ impl AppView {
         let t = theme(cx).clone();
         // Labels show in the wide sidebar and fade out as a panel collapses it to the rail.
         let e = self.expand.value();
-        let id = SharedString::from(format!("nav-{label}"));
+        let id = SharedString::from(if ix >= NAV.len() { "nav-more".to_owned() } else { format!("nav-{ix}") });
         let state = window.use_keyed_state(id.clone(), cx, |_, _| Animated::new(1.0f32, Spring::PRESS));
         let (moving, scale) = state.update(cx, |a, _| (a.tick(), a.value()));
         motion::drive(window, moving);
@@ -1746,8 +1746,8 @@ impl AppView {
         let t = theme(cx).clone();
         let p = self.more_p.value();
         let h = ui::zoom::viewport(window).height;
-        let row = |label: &'static str, glyph: &'static str| {
-            Pressable::new(SharedString::from(format!("more-{label}")))
+        let row = |key: &'static str, label: &'static str, glyph: &'static str| {
+            Pressable::new(SharedString::from(format!("more-{key}")))
                 .radius(radius::MD)
                 .h(px(48.))
                 .px(px(16.))
@@ -1759,7 +1759,7 @@ impl AppView {
                 .child(div().type_style(Type::Body).text_color(t.text).child(label))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.more_open = false;
-                    match label {
+                    match key {
                         "Settings" => this.select(Section::Settings, cx),
                         "Switch appearance" => window.dispatch_action(Box::new(ToggleTheme), cx),
                         "Switch accounts" => this.accounts_open = true,
@@ -1780,7 +1780,7 @@ impl AppView {
                                 crate::classic::settings::forget_account(&crate::classic::settings::account());
                                 cx.quit()
                             }
-                            Err(e) => toast(cx, "Couldn't log out", e.to_string(), 3),
+                            Err(e) => toast(cx, "Не удалось выйти", e.to_string(), 3),
                         },
                         _ => {}
                     }
@@ -1803,17 +1803,17 @@ impl AppView {
             .occlude()
             .flex()
             .flex_col()
-            .child(row("Settings", "settings"))
-            .child(row("Your activity", "activity"))
-            .child(row("Saved", "bookmark"))
-            .child(row("Switch appearance", "moon"))
-            .child(row("Replay onboarding", "play"))
-            .child(row("Support taqueria", "heart"))
-            .child(row("Try the new taqueria", "square"))
+            .child(row("Settings", "Настройки", "settings"))
+            .child(row("Your activity", "Твоя активность", "activity"))
+            .child(row("Saved", "Сохранённое", "bookmark"))
+            .child(row("Switch appearance", "Сменить оформление", "moon"))
+            .child(row("Replay onboarding", "Пройти обучение заново", "play"))
+            .child(row("Support taqueria", "Поддержать taqueria", "heart"))
+            .child(row("Try the new taqueria", "Попробуй новую taqueria", "square"))
             .child(div().my(px(8.)).mx(px(-8.)).h(px(6.)).bg(t.border_subtle))
-            .child(row("Switch accounts", ""))
+            .child(row("Switch accounts", "Сменить аккаунт", ""))
             .child(div().my(px(4.)).h(px(1.)).bg(t.border_subtle))
-            .child(row("Log out", ""))
+            .child(row("Log out", "Выйти", ""))
     }
 
     fn title_bar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1872,8 +1872,8 @@ impl AppView {
                     .flex_row()
                     .items_center()
                     .gap(px(2.))
-                    .child(IconButton::new("nav-back", "chevron-left").side(16.).color(dim(back)).tooltip("Back").on_click(cx.listener(|this, _, w, cx| this.history(false, w, cx))))
-                    .child(IconButton::new("nav-fwd", "chevron-right").side(16.).color(dim(fwd)).tooltip("Forward").on_click(cx.listener(|this, _, w, cx| this.history(true, w, cx))))
+                    .child(IconButton::new("nav-back", "chevron-left").side(16.).color(dim(back)).tooltip("Назад").on_click(cx.listener(|this, _, w, cx| this.history(false, w, cx))))
+                    .child(IconButton::new("nav-fwd", "chevron-right").side(16.).color(dim(fwd)).tooltip("Вперёд").on_click(cx.listener(|this, _, w, cx| this.history(true, w, cx))))
             })
             .child(
                 div()
@@ -1884,7 +1884,7 @@ impl AppView {
                     .items_center()
                     .window_control_area(WindowControlArea::Drag)
                     .when(self.slow_motion, |d| {
-                        d.child(div().ml_3().type_style(Type::Caption).text_color(t.warning).child("0.2× motion"))
+                        d.child(div().ml_3().type_style(Type::Caption).text_color(t.warning).child("Движение 0.2×"))
                     }),
             )
             .when_some(self.update_ready.clone(), |d, (version, _, _)| {
@@ -1899,7 +1899,7 @@ impl AppView {
                         .opacity(p.clamp(0., 1.))
                         .flex()
                         .items_center()
-                        .child(div().type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(t.on_accent_fill).child(format!("Update to {version}")))
+                        .child(div().type_style(Type::Caption).font_weight(FontWeight::SEMIBOLD).text_color(t.on_accent_fill).child(format!("Обновить до {version}")))
                         // Back to the popup: what changed, then Restart or Later again.
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.update_prompt = true;
@@ -1907,9 +1907,9 @@ impl AppView {
                         })),
                 )
             })
-            .child(caption("min", "\u{E921}", "Minimize", WindowControlArea::Min, false))
-            .child(caption("max", if maximized { "\u{E923}" } else { "\u{E922}" }, if maximized { "Restore" } else { "Maximize" }, WindowControlArea::Max, false))
-            .child(caption("close", "\u{E8BB}", "Close", WindowControlArea::Close, true))
+            .child(caption("min", "\u{E921}", "Свернуть", WindowControlArea::Min, false))
+            .child(caption("max", if maximized { "\u{E923}" } else { "\u{E922}" }, if maximized { "Восстановить" } else { "Развернуть" }, WindowControlArea::Max, false))
+            .child(caption("close", "\u{E8BB}", "Закрыть", WindowControlArea::Close, true))
     }
 
     /// Instagram's nav: items stacked from the top, More pinned to the bottom. Wide with labels from
@@ -2001,7 +2001,7 @@ impl AppView {
                 .gap(px(12.))
                 .on_click(cx.listener(|this, _, _, cx| this.select(Section::Messages, cx)))
                 .child(div().relative().child(icon("send", 24., t.text)).when(unread > 0, |d| d.child(count_badge(unread, &t))))
-                .when(!compact, |d| d.child(div().flex_1().text_size(px(16.)).font_weight(FontWeight::BOLD).text_color(t.text).child("Messages")).child(div().flex().flex_row().children(faces))),
+                .when(!compact, |d| d.child(div().flex_1().text_size(px(16.)).font_weight(FontWeight::BOLD).text_color(t.text).child("Сообщения")).child(div().flex().flex_row().children(faces))),
         )
     }
 
@@ -2052,8 +2052,8 @@ impl AppView {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().type_style(Type::Title1).text_color(t.text).mb_2().child("Settings"))
-            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).child("APPEARANCE"))
+            .child(div().type_style(Type::Title1).text_color(t.text).mb_2().child("Настройки"))
+            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).child("ОФОРМЛЕНИЕ"))
             .map(|d| d
             .child(
                 div().w(px(420.)).p(px(3.)).rounded(radius::LG).bg(t.surface2).flex().gap(px(2.)).children(ui::Pref::ALL.map(|p| {
@@ -2074,7 +2074,7 @@ impl AppView {
                 })),
             )
             .child(
-                div().w(px(420.)).px_4().py_3().rounded(radius::LG).bg(t.surface2).flex().flex_col().gap_2().child(div().type_style(Type::BodyStrong).text_color(t.text).child("Accent color")).child(
+                div().w(px(420.)).px_4().py_3().rounded(radius::LG).bg(t.surface2).flex().flex_col().gap_2().child(div().type_style(Type::BodyStrong).text_color(t.text).child("Акцентный цвет")).child(
                     div().flex().gap_2().children(ui::Accent::ALL.map(|a| {
                         let base = a.base(mode, look.windows_accent);
                         let on_swatch = if ui::theme::contrast(base, 0xffffff) >= ui::theme::contrast(base, 0x000000) { gpui_kit::rgb(0xffffff) } else { gpui_kit::rgb(0x000000) };
@@ -2087,7 +2087,7 @@ impl AppView {
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .tooltip(if a == ui::Accent::Windows { "Windows accent color".to_owned() } else { a.label().to_owned() })
+                                .tooltip(if a == ui::Accent::Windows { "Акцентный цвет Windows".to_owned() } else { a.label().to_owned() })
                                 .when(a == ui::Accent::Windows, |d| {
                                     // The Windows logo: four panes.
                                     d.child(div().flex().flex_col().gap(px(1.)).children((0..2).map(|_| div().flex().gap(px(1.)).children((0..2).map(|_| div().size(px(6.)).bg(on_swatch))))))
@@ -2099,21 +2099,21 @@ impl AppView {
                                 })),
                         )
                     })),
-                ).child(div().type_style(Type::Callout).text_color(t.text_secondary).child(if look.accent == ui::Accent::Windows { "Windows: follows your system accent".to_owned() } else { look.accent.label().to_owned() })),
+                ).child(div().type_style(Type::Callout).text_color(t.text_secondary).child(if look.accent == ui::Accent::Windows { "Windows: следует системному акценту".to_owned() } else { look.accent.label().to_owned() })),
             )
-            .child(row("set-interface", "Interface: classic", "Switch to the new taqueria. You can come back any time").on_click(cx.listener(|_, _, _, cx| crate::switch_interface(crate::settings::Interface::New, cx))))
+            .child(row("set-interface", "Интерфейс: классический", "Перейти на новую taqueria. Вернуться можно в любой момент").on_click(cx.listener(|_, _, _, cx| crate::switch_interface(crate::settings::Interface::New, cx))))
             )
-            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).mt_4().child("APP"))
+            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).mt_4().child("ПРИЛОЖЕНИЕ"))
             .child({
                 let on = crate::classic::settings::tray();
-                row("set-tray", "Keep running in the tray when closed", if on { "On: closing hides taqueria; notifications keep coming" } else { "Off: closing quits taqueria" }).on_click(cx.listener(move |_, _, _, cx| {
+                row("set-tray", "Работать в трее после закрытия", if on { "Вкл.: закрытие прячет taqueria, уведомления продолжают приходить" } else { "Выкл.: закрытие выходит из taqueria" }).on_click(cx.listener(move |_, _, _, cx| {
                     crate::classic::settings::set("tray", !on);
                     cx.notify();
                 }))
             })
             .child({
                 let on = crate::classic::settings::calm_feed();
-                row("set-calm", "Calm feed", if on { "On: photos from people you follow. No reels, videos or suggestions." } else { "Off: everything Instagram shows" }).on_click(cx.listener(move |_, _, w, cx| {
+                row("set-calm", "Спокойная лента", if on { "Вкл.: только фото людей, на которых ты подписан. Без Reels, видео и рекомендаций." } else { "Выкл.: всё, что показывает Instagram" }).on_click(cx.listener(move |_, _, w, cx| {
                     crate::classic::settings::set("calm_feed", !on);
                     w.dispatch_action(Box::new(RefreshFeed), cx);
                     cx.notify();
@@ -2121,7 +2121,7 @@ impl AppView {
             })
             .child({
                 let on = crate::classic::settings::game_mode();
-                row("set-game", "Game mode", if on { "On: while a fullscreen game runs, no pop-ups and lighter background checks. Calls still ring." } else { "Off" }).on_click(cx.listener(move |_, _, _, cx| {
+                row("set-game", "Игровой режим", if on { "Вкл.: пока запущена игра в полноэкранном режиме — никаких всплывающих окон и меньше фоновых проверок. Звонки всё равно срабатывают." } else { "Выкл." }).on_click(cx.listener(move |_, _, _, cx| {
                     crate::classic::settings::set("game_mode", !on);
                     net::taskbar::GAME_MODE.store(!on, std::sync::atomic::Ordering::Relaxed);
                     cx.notify();
@@ -2129,25 +2129,25 @@ impl AppView {
             })
             .child({
                 let on = crate::classic::settings::start_with_windows();
-                row("set-autostart", "Start taqueria with Windows", if on { "On: starts hidden in the tray" } else { "Off" }).on_click(cx.listener(move |_, _, _, cx| {
+                row("set-autostart", "Запускать taqueria вместе с Windows", if on { "Вкл.: запускается скрыто в трее" } else { "Выкл." }).on_click(cx.listener(move |_, _, _, cx| {
                     match net::tray::set_start_with_windows(!on) {
                         Ok(()) => crate::classic::settings::set("start_with_windows", !on),
-                        Err(e) => toast(cx, "Couldn't change that", e, 3),
+                        Err(e) => toast(cx, "Не удалось изменить настройку", e, 3),
                     }
                     cx.notify();
                 }))
             })
-            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).mt_4().child("VOICE"))
+            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).mt_4().child("ГОЛОС"))
             .child({
                 let key = crate::classic::settings::ptt_key();
                 let hint = if self.ptt_capture {
-                    "Press any key or mouse button… (Esc cancels)".to_owned()
+                    "Нажми любую клавишу или кнопку мыши… (Esc отменяет)".to_owned()
                 } else if key == 0 {
-                    "Off: your mic follows the mute button. Click to pick a key.".to_owned()
+                    "Выкл.: микрофон следует за кнопкой отключения звука. Нажми, чтобы выбрать клавишу.".to_owned()
                 } else {
-                    format!("Hold {} to talk; you're muted otherwise. Click to change.", net::hotkey::key_name(key))
+                    format!("Удерживай {}, чтобы говорить; в остальное время микрофон выключен. Нажми, чтобы изменить.", net::hotkey::key_name(key))
                 };
-                let ptt_row = row("set-ptt", "Push to talk", &hint).on_click(cx.listener(|this, _, _, cx| {
+                let ptt_row = row("set-ptt", "Нажми и говори", &hint).on_click(cx.listener(|this, _, _, cx| {
                     if this.ptt_capture {
                         return;
                     }
@@ -2175,7 +2175,7 @@ impl AppView {
                                 .h(px(24.))
                                 .flex()
                                 .items_center()
-                                .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Turn off push to talk"))
+                                .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Отключить «Нажми и говори»"))
                                 .on_click(cx.listener(|_, _, _, cx| {
                                     crate::classic::settings::set_ptt_key(0);
                                     cx.notify();
@@ -2193,8 +2193,8 @@ impl AppView {
                     .bg(t.surface2)
                     .flex()
                     .flex_col()
-                    .child(div().type_style(Type::BodyStrong).text_color(t.text).child("In-game shortcuts"))
-                    .child(div().type_style(Type::Callout).text_color(t.text_secondary).child("During a call, Ctrl+Shift+M mutes, even while a game has focus.")),
+                    .child(div().type_style(Type::BodyStrong).text_color(t.text).child("Горячие клавиши в игре"))
+                    .child(div().type_style(Type::Callout).text_color(t.text_secondary).child("Во время звонка Ctrl+Shift+M выключает звук, даже когда в фокусе игра.")),
             )
             .child({
                 let dir = crate::classic::settings::cache_dir();
@@ -2204,7 +2204,7 @@ impl AppView {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(row("set-cache", "Cache location", "Images and your inbox, so taqueria opens instantly. Click to move it.").on_click(|_, _, cx| move_cache(true, cx)))
+                    .child(row("set-cache", "Расположение кэша", "Изображения и входящие, чтобы taqueria открывалась мгновенно. Нажми, чтобы перенести.").on_click(|_, _, cx| move_cache(true, cx)))
                     .child(
                         div()
                             .px_4()
@@ -2221,32 +2221,32 @@ impl AppView {
                                         .h(px(24.))
                                         .flex()
                                         .items_center()
-                                        .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("Use default"))
+                                        .child(div().type_style(Type::Caption).text_color(t.text_secondary).child("По умолчанию"))
                                         .on_click(|_, _, cx| move_cache(false, cx)),
                                 )
                             }),
                     )
             })
-            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).mt_4().child("DEBUG"))
-            .child(row("set-toast", "Show a toast", "Stacks; × or swipe right to dismiss").on_click(cx.listener(|this, _, _, cx| {
+            .child(div().type_style(Type::Micro).text_color(t.text_tertiary).mt_4().child("ОТЛАДКА"))
+            .child(row("set-toast", "Показать тост", "Складываются стопкой; × или свайп вправо, чтобы убрать").on_click(cx.listener(|this, _, _, cx| {
                 this.toasts.update(cx, |t, cx| t.push_random(cx));
             })))
-            .child(row("set-toast-3", "Show three toasts", "Tests stacking").on_click(cx.listener(|this, _, _, cx| {
+            .child(row("set-toast-3", "Показать три тоста", "Проверка стопки").on_click(cx.listener(|this, _, _, cx| {
                 this.toasts.update(cx, |t, cx| {
                     for _ in 0..3 {
                         t.push_random(cx)
                     }
                 });
             })))
-            .child(row("set-update", "Preview the update popup", "What shows when a new version is ready").on_click(cx.listener(|this, _, _, cx| {
+            .child(row("set-update", "Показать окно обновления", "Что появится, когда новая версия будет готова").on_click(cx.listener(|this, _, _, cx| {
                 // A dummy setup path: "Restart now" just fails with a toast here.
-                this.update_ready.get_or_insert_with(|| ("0.0.0".into(), std::path::PathBuf::from("preview"), vec!["clicking a notification opens the chat or post it's about".into(), "this list is what the release notes say".into()]));
+                this.update_ready.get_or_insert_with(|| ("0.0.0".into(), std::path::PathBuf::from("preview"), vec!["нажатие на уведомление открывает чат или публикацию, о которых оно".into(), "этот список — то, что написано в примечаниях к релизу".into()]));
                 this.update_prompt = true;
                 cx.notify();
             })))
-            .child(row("set-slow", "Slow motion (0.2×)", "F11").on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(ToggleSlowMotion), cx))))
-            .child(row("set-fps", "Frame-time overlay", "F12").on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(ToggleFrameOverlay), cx))))
-            .child(row("set-reduce", "Toggle reduced motion", "Simulates Windows animation effects off").on_click(cx.listener(|_, _, _, cx| {
+            .child(row("set-slow", "Замедленное движение (0.2×)", "F11").on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(ToggleSlowMotion), cx))))
+            .child(row("set-fps", "Оверлей времени кадра", "F12").on_click(cx.listener(|_, _, w, cx| w.dispatch_action(Box::new(ToggleFrameOverlay), cx))))
+            .child(row("set-reduce", "Переключить уменьшенное движение", "Имитирует отключённые эффекты анимации Windows").on_click(cx.listener(|_, _, _, cx| {
                 let reduced = !motion::reduced_motion();
                 motion::set_reduced_motion(reduced);
                 cx.set_reduce_motion(reduced);
@@ -2496,11 +2496,11 @@ impl Render for AppView {
 /// Run the downloaded installer and quit; it installs over this copy and starts the new one.
 pub(crate) fn restart_to_update(setup: &std::path::Path, cx: &mut gpui_kit::App) {
     if cx.try_global::<crate::classic::call::Call>().is_some_and(|c| c.thread.is_some()) {
-        return toast(cx, "Finish your call first", "taqueria restarts to update.", 2);
+        return toast(cx, "Сначала заверши звонок", "taqueria перезапустится для обновления.", 2);
     }
     match net::update::apply(setup) {
         Ok(()) => cx.quit(),
-        Err(e) => toast(cx, "Couldn't start the update", e.to_string(), 3),
+        Err(e) => toast(cx, "Не удалось запустить обновление", e.to_string(), 3),
     }
 }
 

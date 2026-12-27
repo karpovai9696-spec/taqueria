@@ -55,7 +55,7 @@ pub fn set_badge(n: u32) {
             if n == 0 {
                 let _ = bar.SetOverlayIcon(hwnd, HICON::default(), PCWSTR::null());
             } else if let Some(icon) = badge_icon(&if n > 9 { "9+".to_owned() } else { n.to_string() }) {
-                let _ = bar.SetOverlayIcon(hwnd, icon, &HSTRING::from(format!("{n} unread chats")));
+                let _ = bar.SetOverlayIcon(hwnd, icon, &HSTRING::from(format!("Непрочитанных чатов: {n}")));
                 let _ = DestroyIcon(icon);
             }
         }
@@ -114,7 +114,7 @@ fn badge_icon(label: &str) -> Option<HICON> {
 
 /// Jump list targets: (`--go` value, title). The running copy receives them through the tray
 /// window (see `tray::claim_single_instance`); a fresh launch reads its own arguments.
-pub const JUMPS: [(&str, &str); 4] = [("home", "Home"), ("messages", "Messages"), ("notifications", "Notifications"), ("new-message", "New message")];
+pub const JUMPS: [(&str, &str); 4] = [("home", "Главная"), ("messages", "Сообщения"), ("notifications", "Уведомления"), ("new-message", "Новое сообщение")];
 
 /// `--go <target>` from this process's arguments, as 1-based index into [`JUMPS`] (0: none).
 pub fn go_arg() -> usize {

@@ -45,7 +45,7 @@ impl Kitchen {
         if !fonts.is_empty() {
             let _ = cx.text_system().add_fonts(fonts);
         }
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск"));
         Self { search, menu: None, dialog: None, seg: 0, on: true, checked: false, dots: CURVES.iter().map(|_| Tween::new(0.0)).collect() }
     }
 
@@ -143,12 +143,12 @@ impl Render for Kitchen {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().ink(T::Msg).child("Latin (DM Sans 9pt): The quick brown fox jumps over the lazy dog 0123456789"))
-            .child(div().ink(T::Msg).child("Georgian (SB Georgian): ქართული ენა ლამაზია · ᲥᲐᲠᲗᲣᲚᲘ"))
-            .child(div().ink(T::Msg).child("Cyrillic (Inter): Съешь же ещё этих мягких французских булок"))
-            .child(div().ink(T::Msg).child("Greek (Inter): Γαζέες καὶ μυρτιὲς δὲν θὰ βρῶ πιὰ"))
-            .child(div().ink(T::Msg).tnum().child("Tabular: 11:11 · 00:58 · 1,000,000"))
-            .child(div().flex().gap(px(16.)).children([400u16, 500, 600, 700].map(|w| div().ink(T::Lg).font_weight(gpui_kit::FontWeight(w as f32)).child(format!("Weight {w}")))));
+            .child(div().ink(T::Msg).child("Латынь (DM Sans 9pt): The quick brown fox jumps over the lazy dog 0123456789"))
+            .child(div().ink(T::Msg).child("Грузинский (SB Georgian): ქართული ენა ლამაზია · ᲥᲐᲠᲗᲣᲚᲘ"))
+            .child(div().ink(T::Msg).child("Кириллица (Inter): Съешь же ещё этих мягких французских булок"))
+            .child(div().ink(T::Msg).child("Греческий (Inter): Γαζέες καὶ μυρτιὲς δὲν θὰ βρῶ πιὰ"))
+            .child(div().ink(T::Msg).tnum().child("Табличные: 11:11 · 00:58 · 1,000,000"))
+            .child(div().flex().gap(px(16.)).children([400u16, 500, 600, 700].map(|w| div().ink(T::Lg).font_weight(gpui_kit::FontWeight(w as f32)).child(format!("Насыщенность {w}")))));
 
         let theme = super::appearance(window, cx);
 
@@ -162,29 +162,29 @@ impl Render for Kitchen {
             .gap(px(12.))
             .children([28., 32., 40.].map(|s| {
                 row([
-                    Button::new(("b-pri", s as u32), "Follow").primary().size(s).into_any_element(),
-                    Button::new(("b-sec", s as u32), "Message").size(s).into_any_element(),
-                    Button::new(("b-gho", s as u32), "Cancel").ghost().size(s).into_any_element(),
-                    Button::new(("b-dan", s as u32), "Block").danger().size(s).into_any_element(),
-                    Button::new(("b-ico", s as u32), "New post").icon("square-plus").size(s).into_any_element(),
-                    Button::new(("b-dis", s as u32), "Disabled").size(s).disabled(true).into_any_element(),
+                    Button::new(("b-pri", s as u32), "Подписаться").primary().size(s).into_any_element(),
+                    Button::new(("b-sec", s as u32), "Написать").size(s).into_any_element(),
+                    Button::new(("b-gho", s as u32), "Отмена").ghost().size(s).into_any_element(),
+                    Button::new(("b-dan", s as u32), "Заблокировать").danger().size(s).into_any_element(),
+                    Button::new(("b-ico", s as u32), "Новая публикация").icon("square-plus").size(s).into_any_element(),
+                    Button::new(("b-dis", s as u32), "Недоступно").size(s).disabled(true).into_any_element(),
                 ])
             }))
             .child(row([
-                IconButton::new("ib-1", "heart").size(28.).tooltip("Like").shortcut("L").into_any_element(),
-                IconButton::new("ib-2", "message-circle").tooltip("Comment").into_any_element(),
-                IconButton::new("ib-3", "send").tooltip("Share").into_any_element(),
-                IconButton::new("ib-4", "bookmark").tooltip("Save").shortcut("S").into_any_element(),
-                IconButton::new("ib-5", "heart-fill").tint(i.accent).tooltip("Liked").into_any_element(),
-                IconButton::new("ib-6", "house-fill").selected(true).size(40.).tooltip("Home").shortcut("Ctrl 1").into_any_element(),
-                IconButton::new("ib-7", "phone").round().size(40.).tooltip("Call").into_any_element(),
+                IconButton::new("ib-1", "heart").size(28.).tooltip("Нравится").shortcut("L").into_any_element(),
+                IconButton::new("ib-2", "message-circle").tooltip("Комментировать").into_any_element(),
+                IconButton::new("ib-3", "send").tooltip("Поделиться").into_any_element(),
+                IconButton::new("ib-4", "bookmark").tooltip("Сохранить").shortcut("S").into_any_element(),
+                IconButton::new("ib-5", "heart-fill").tint(i.accent).tooltip("Нравится").into_any_element(),
+                IconButton::new("ib-6", "house-fill").selected(true).size(40.).tooltip("Главная").shortcut("Ctrl 1").into_any_element(),
+                IconButton::new("ib-7", "phone").round().size(40.).tooltip("Звонок").into_any_element(),
             ]));
 
         let me2 = me.clone();
         let me3 = me.clone();
         let inputs = row([
             div().w(px(320.)).child(k::field("kf", &self.search, Some("search"), Some(k::key_hint("Ctrl K")), window, cx)).into_any_element(),
-            k::segmented("seg", &["All", "Unread", "Requests", "Groups"], self.seg, move |ix, _, cx| drop(me.update(cx, |k, cx| {
+            k::segmented("seg", &["Все", "Непрочитанные", "Запросы", "Группы"], self.seg, move |ix, _, cx| drop(me.update(cx, |k, cx| {
                 k.seg = ix;
                 cx.notify();
             })), window, cx),
@@ -208,7 +208,7 @@ impl Render for Kitchen {
             k::story_ring(k::avatar(None, "SR", 60., None), 60., false, i.page),
             k::story_ring(k::avatar(None, "SN", 60., None), 60., true, i.page),
             div().flex().flex_col().gap(px(6.)).child(k::skeleton("sk1", window, cx).w(px(180.)).h(px(12.))).child(k::skeleton("sk2", window, cx).w(px(120.)).h(px(12.))).into_any_element(),
-            div().h(px(32.)).px(px(12.)).flex().items_center().gap(px(8.)).rounded(px(radius::R16)).bg(i.wash2).child(div().ink(T::Body).text_color(i.text2).child("typing")).child(k::typing_dots(i.text2, window, cx)).into_any_element(),
+            div().h(px(32.)).px(px(12.)).flex().items_center().gap(px(8.)).rounded(px(radius::R16)).bg(i.wash2).child(div().ink(T::Body).text_color(i.text2).child("Печатает…")).child(k::typing_dots(i.text2, window, cx)).into_any_element(),
         ]);
 
         // Inbox-geometry rows: instant hover wash, ripple from the pointer, selected = accent @ 0.16.
@@ -231,18 +231,18 @@ impl Render for Kitchen {
 
         let me4 = cx.entity().downgrade();
         let overlays = row([
-            Button::new("open-menu", "Open menu").icon("ellipsis").open(self.menu.is_some()).on_click(move |e, window, cx| {
+            Button::new("open-menu", "Открыть меню").icon("ellipsis").open(self.menu.is_some()).on_click(move |e, window, cx| {
                 let at = e.position();
                 let _ = me4.update(cx, |k, cx| {
                     k.menu = Some(cx.new(|cx| {
                         Menu::new(
                             vec![
-                                Entry::Header("Conversation".into()),
-                                Entry::item("Mark as unread", |_, _| {}).icon("message-circle").shortcut("U"),
-                                Entry::item("Mute", |_, _| {}).icon("bell-off"),
-                                Entry::item("Pin", |_, _| {}).icon("bookmark").shortcut("P"),
+                                Entry::Header("Диалог".into()),
+                                Entry::item("Отметить непрочитанным", |_, _| {}).icon("message-circle").shortcut("U"),
+                                Entry::item("Отключить звук", |_, _| {}).icon("bell-off"),
+                                Entry::item("Закрепить", |_, _| {}).icon("bookmark").shortcut("P"),
                                 Entry::Sep,
-                                Entry::item("Delete chat", |_, _| {}).icon("x").danger(),
+                                Entry::item("Удалить чат", |_, _| {}).icon("x").danger(),
                             ],
                             at,
                             Anchor::TopLeft,
@@ -255,26 +255,26 @@ impl Render for Kitchen {
             }).into_any_element(),
             {
                 let me = cx.entity().downgrade();
-                Button::new("open-dialog", "Open dialog").on_click(move |_, window, cx| {
+                Button::new("open-dialog", "Открыть диалог").on_click(move |_, window, cx| {
                     let _ = me.update(cx, |k, cx| {
-                        k.dialog = Some(cx.new(|cx| Dialog::new("Block Mateo?", "They won't be able to message you or find your profile.", vec![DialogAction::new("Cancel", k::Kind::Ghost, |_, _| {}), DialogAction::new("Block", k::Kind::Danger, |_, _| {})], window, cx)));
+                        k.dialog = Some(cx.new(|cx| Dialog::new("Заблокировать Mateo?", "Он не сможет писать тебе и не найдёт твой профиль.", vec![DialogAction::new("Отмена", k::Kind::Ghost, |_, _| {}), DialogAction::new("Заблокировать", k::Kind::Danger, |_, _| {})], window, cx)));
                         cx.notify();
                     });
                 }).into_any_element()
             },
             {
                 let me = cx.entity().downgrade();
-                Button::new("toast-ok", "Toast: success").on_click(move |_, _, cx| drop(me.update(cx, |k, cx| k.toast("Sent", "Your reel was shared to 3 chats", Tone::Success, cx)))).into_any_element()
+                Button::new("toast-ok", "Тост: успех").on_click(move |_, _, cx| drop(me.update(cx, |k, cx| k.toast("Отправлено", "Твой Reels отправлен в 3 чата", Tone::Success, cx)))).into_any_element()
             },
             {
                 let me = cx.entity().downgrade();
-                Button::new("toast-saved", "Toast: saved").on_click(move |_, _, cx| drop(me.update(cx, |k, cx| k.toast("Saved", "", Tone::Saved, cx)))).into_any_element()
+                Button::new("toast-saved", "Тост: сохранено").on_click(move |_, _, cx| drop(me.update(cx, |k, cx| k.toast("Сохранено", "", Tone::Saved, cx)))).into_any_element()
             },
             {
                 let me = cx.entity().downgrade();
-                Button::new("toast-err", "Toast: error").on_click(move |_, _, cx| drop(me.update(cx, |k, cx| k.toast("Couldn't send", "Instagram is limiting requests, trying again in a minute", Tone::Error, cx)))).into_any_element()
+                Button::new("toast-err", "Тост: ошибка").on_click(move |_, _, cx| drop(me.update(cx, |k, cx| k.toast("Не удалось отправить", "Instagram ограничил частоту запросов, попробуем ещё раз через минуту", Tone::Error, cx)))).into_any_element()
             },
-            Button::new("open-palette", "Palette").shortcut("Ctrl K").tooltip("Search").on_click(|_, window, cx| window.dispatch_action(Box::new(super::TogglePalette), cx)).into_any_element(),
+            Button::new("open-palette", "Палитра").shortcut("Ctrl K").tooltip("Поиск").on_click(|_, window, cx| window.dispatch_action(Box::new(super::TogglePalette), cx)).into_any_element(),
         ]);
 
         let me5 = cx.entity().downgrade();
@@ -282,7 +282,7 @@ impl Render for Kitchen {
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().flex().child(Button::new("play-curves", "Play curves").icon("play").on_click(move |_, _, cx| drop(me5.update(cx, |k, cx| {
+            .child(div().flex().child(Button::new("play-curves", "Проиграть кривые").icon("play").on_click(move |_, _, cx| drop(me5.update(cx, |k, cx| {
                 for (d, (_, ease, dur)) in k.dots.iter_mut().zip(CURVES) {
                     let to = if d.target() > 0.5 { 0. } else { 1. };
                     d.animate_to(to, ms(dur), ease);
@@ -310,18 +310,18 @@ impl Render for Kitchen {
                     .flex()
                     .flex_col()
                     .gap(px(32.))
-                    .child(div().flex().flex_col().gap(px(4.)).child(div().ink(T::Display).text_color(i.text).child("Ink")).child(div().ink(T::Body).text_color(i.text2).child("Kitchen sink for checkpoint 1: tokens, type, fonts, components, motion. Demo builds only.")))
-                    .child(section("Theme", theme))
-                    .child(section("Colour", colours))
-                    .child(section("Type scale", type_scale))
-                    .child(section("Scripts and weights", scripts))
-                    .child(section("Space and radius", space_scale))
-                    .child(section("Buttons", buttons))
-                    .child(section("Fields and toggles", inputs))
-                    .child(section("Atoms", atoms))
-                    .child(section("Rows: hover wash, ripple, selected", rows))
-                    .child(section("Overlays", overlays))
-                    .child(section("Motion curves", curves)),
+                    .child(div().flex().flex_col().gap(px(4.)).child(div().ink(T::Display).text_color(i.text).child("Ink")).child(div().ink(T::Body).text_color(i.text2).child("Кухня компонентов для контрольной точки 1: токены, типографика, шрифты, компоненты, анимация. Только демо-сборки.")))
+                    .child(section("Тема", theme))
+                    .child(section("Цвет", colours))
+                    .child(section("Типографика", type_scale))
+                    .child(section("Письменности и насыщенности", scripts))
+                    .child(section("Отступы и радиусы", space_scale))
+                    .child(section("Кнопки", buttons))
+                    .child(section("Поля и переключатели", inputs))
+                    .child(section("Атомы", atoms))
+                    .child(section("Строки: подсветка, волна, выбранное", rows))
+                    .child(section("Оверлеи", overlays))
+                    .child(section("Кривые анимации", curves)),
             )
             .children(self.menu.clone())
             .children(self.dialog.clone())

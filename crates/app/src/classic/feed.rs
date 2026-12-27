@@ -628,7 +628,7 @@ impl FeedView {
         let avatar = user_avatar(&u, 32., window, cx);
         let avatar = if unseen_story { ui::story_ring_close(avatar, 32., false, close_story(cx, u.id), t.bg_app, cx) } else { avatar };
         let clip = (!self.expanded.contains(&p.id)).then(|| clip_caption(&p.caption)).flatten();
-        const MORE: &str = "… more";
+        const MORE: &str = "… ещё";
         let caption = match clip {
             Some(c) => format!("{}  {c}{MORE}", u.username),
             None => format!("{}  {}", u.username, p.caption),
@@ -669,7 +669,7 @@ impl FeedView {
                             .child(div().type_style(Type::Body).text_color(t.text_secondary).child(mock::relative_time(p.posted_at))),
                     )
                     .child(div().flex_1())
-                    .child(div().mr(px(-8.)).child(action("ellipsis").tooltip("More options").on_click({
+                    .child(div().mr(px(-8.)).child(action("ellipsis").tooltip("Ещё").on_click({
                         let post = p.clone();
                         cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Options(post.clone()), window, cx))
                     }))),
@@ -687,7 +687,7 @@ impl FeedView {
                         IconButton::new(ElementId::NamedInteger("like".into(), p.id), if liked { "heart-fill" } else { "heart" })
                             .side(24. * like_scale)
                             .color(if liked { t.heart } else { t.text })
-                            .tooltip(if liked { "Unlike" } else { "Like" })
+                            .tooltip(if liked { "Убрать «Нравится»" } else { "Нравится" })
                             .on_click(cx.listener(move |this, _, _, cx| this.toggle_like(ix, false, cx))),
                     )
                     // Counts sit beside their icons, as on Instagram web; the like count opens "Likes".
@@ -701,21 +701,21 @@ impl FeedView {
                                 .on_click(cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Likers(post.clone()), window, cx))),
                         )
                     })
-                    .child(action("message-circle").tooltip("Comment").on_click(cx.listener(move |this, _, _, cx| crate::classic::shell::open_post_in(cx, std::sync::Arc::new(this.posts.clone()), ix))))
+                    .child(action("message-circle").tooltip("Комментировать").on_click(cx.listener(move |this, _, _, cx| crate::classic::shell::open_post_in(cx, std::sync::Arc::new(this.posts.clone()), ix))))
                     .children(count(p.comments))
                     .child({
                         let (post, on) = (p.clone(), crate::classic::data::is_reposted(cx, p.id));
-                        action("repeat-2").tooltip("Repost").color(if on { t.accent } else { t.text }).on_click(move |_, _, cx| crate::classic::data::set_reposted(cx, &post, !on))
+                        action("repeat-2").tooltip("Репост").color(if on { t.accent } else { t.text }).on_click(move |_, _, cx| crate::classic::data::set_reposted(cx, &post, !on))
                     })
                     .children(count(reposts))
                     .child({
                         let post = p.clone();
-                        action("send").tooltip("Share").on_click(cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Share(post.clone()), window, cx)))
+                        action("send").tooltip("Поделиться").on_click(cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Share(post.clone()), window, cx)))
                     })
                     .children(count(shares))
                     .child(div().flex_1())
                     .child(
-                        IconButton::new(ElementId::NamedInteger("bookmark".into(), p.id), if saved { "bookmark-fill" } else { "bookmark" }).side(24.).color(t.text).tooltip(if saved { "Remove from saved" } else { "Save" }).on_click({
+                        IconButton::new(ElementId::NamedInteger("bookmark".into(), p.id), if saved { "bookmark-fill" } else { "bookmark" }).side(24.).color(t.text).tooltip(if saved { "Убрать из сохранённого" } else { "Сохранить" }).on_click({
                             let post = p.clone();
                             move |_, _, cx| crate::classic::widgets::toggle_saved(cx, &post)
                         }),
@@ -736,7 +736,7 @@ impl FeedView {
                     // Full captions are selectable; a clipped one is a click target ("more").
                     .child(if clip.is_some() { caption_text.into_any_element() } else { crate::classic::widgets::selectable(ElementId::NamedInteger("caption-text".into(), p.id), caption.clone(), u.username.len(), t.text, Type::Body, cx) }),
             )
-            .when(p.id % 5 == 2, |d| d.child(semi(Type::Caption, t.text_secondary).mt_1().child("See translation")))
+            .when(p.id % 5 == 2, |d| d.child(semi(Type::Caption, t.text_secondary).mt_1().child("Показать перевод")))
             .into_any_element()
     }
 
@@ -1093,7 +1093,7 @@ impl FeedView {
                 .child(action)
         };
         let name = div().type_style(Type::Body).text_color(t.text_secondary).truncate().child(me.name.clone()).into_any_element();
-        let switch = semi(Type::Caption, t.accent).id("rail-switch").cursor_pointer().on_click(|_, _, cx| crate::classic::shell::open_accounts(cx)).child("Switch").into_any_element();
+        let switch = semi(Type::Caption, t.accent).id("rail-switch").cursor_pointer().on_click(|_, _, cx| crate::classic::shell::open_accounts(cx)).child("Сменить").into_any_element();
         let mut col = div()
             .absolute()
             .top_0()
@@ -1111,8 +1111,8 @@ impl FeedView {
                     .flex_row()
                     .items_center()
                     .justify_between()
-                    .child(semi(Type::Body, t.text).child("Suggested for you"))
-                    .child(semi(Type::Caption, t.text).id("rail-see-all").cursor_pointer().on_click(|_, _, cx| crate::classic::shell::open_suggested(cx)).child("See all")),
+                    .child(semi(Type::Body, t.text).child("Рекомендуемое для вас"))
+                    .child(semi(Type::Caption, t.text).id("rail-see-all").cursor_pointer().on_click(|_, _, cx| crate::classic::shell::open_suggested(cx)).child("Показать все")),
             ));
         // Live: Instagram's own suggestions (none of them followed yet).
         for s in self.suggested.iter().take(5) {

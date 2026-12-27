@@ -93,7 +93,7 @@ fn slot(c: Bounds<Pixels>, o: f32) -> Bounds<Pixels> {
 }
 
 fn story_age(seed: u64) -> String {
-    format!("{}h", 1 + seed % 20)
+    format!("{} ч", 1 + seed % 20)
 }
 
 /// Feed tray spacing, used to guess neighbours' avatars until the feed passes exact `origins`.
@@ -244,10 +244,10 @@ impl StoryViewer {
             let (t, s) = (text.clone(), story.clone());
             let result = cx.background_spawn(async move { data.story_reply(&s, segment, &t) }).await;
             cx.update(|cx| match result {
-                Ok(()) => crate::classic::shell::toast(cx, "Reply sent", "", 0),
+                Ok(()) => crate::classic::shell::toast(cx, "Ответ отправлен", "", 0),
                 Err(e) => {
                     eprintln!("[action] story reply: {e}");
-                    crate::classic::shell::toast(cx, "Couldn't send reply", format!("\u{201C}{text}\u{201D}"), 3);
+                    crate::classic::shell::toast(cx, "Не удалось отправить ответ", format!("«{text}»"), 3);
                 }
             });
         })
@@ -271,7 +271,7 @@ impl StoryViewer {
                     if let Some(s) = v.liked.get_mut(ix).and_then(|l| l.get_mut(segment)) {
                         *s = !on;
                     }
-                    crate::classic::shell::toast(cx, "Couldn't like story", "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, "Не удалось поставить «Нравится»", "Попробуй ещё раз через минуту.", 3);
                     cx.notify();
                 })
                 .ok();
@@ -649,9 +649,9 @@ impl Render for StoryViewer {
             .py_1()
             .map(|d| crate::classic::widgets::dialog_card(d, radius::LG, t.surface3, &t))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .children(["Report", "Not interested", "Cancel"].map(|label| {
+            .children([("Report", "Пожаловаться"), ("Not interested", "Не интересно"), ("Cancel", "Отмена")].map(|(id, label)| {
                 // Pressable: the hover tint eases in and out.
-                ui::Pressable::new(label)
+                ui::Pressable::new(id)
                     .mx_1()
                     .px_3()
                     .py_2()
@@ -660,7 +660,7 @@ impl Render for StoryViewer {
                         this.menu = false;
                         cx.notify();
                     }))
-                    .child(div().relative().type_style(Type::Body).text_color(if label == "Report" { t.danger } else { t.text }).child(label))
+                    .child(div().relative().type_style(Type::Body).text_color(if id == "Report" { t.danger } else { t.text }).child(label))
             }));
 
         // Keyed by (story, liked): each toggle pops from a fresh spring, like the feed's like button.
@@ -717,7 +717,7 @@ impl Render for StoryViewer {
                                         .items_center()
                                         .type_style(Type::Body)
                                         .text_color(dim(0.8))
-                                        .child(format!("Reply to {}…", u.username)),
+                                        .child(format!("Ответить {}…", u.username)),
                                 )
                             })
                             .when(send_p > 0.01, |d| {
@@ -728,7 +728,7 @@ impl Render for StoryViewer {
                                         .when(self.typing, |d| d.cursor_pointer().on_click(cx.listener(|this, _, window, cx| this.send_reply(window, cx))))
                                         .type_style(Type::BodyStrong)
                                         .text_color(white)
-                                        .child("Send"),
+                                        .child("Отправить"),
                                 )
                             }),
                     )
@@ -852,20 +852,20 @@ pub enum PaletteEvent {
 
 /// What Ctrl K can do besides finding people: (title, icon, shortcut). The shell runs them by index.
 pub const COMMANDS: [(&str, &str, &str); 14] = [
-    ("Go to Home", "house", ""),
-    ("Go to Explore", "compass", ""),
-    ("Go to Reels", "clapperboard", ""),
-    ("Go to Messages", "send", ""),
-    ("Go to Notifications", "heart", "N"),
-    ("Go to your profile", "user", ""),
-    ("Go to Settings", "settings", ""),
-    ("New message", "square-pen", ""),
-    ("Refresh the feed", "refresh-cw", "Ctrl+R"),
-    ("Switch appearance", "moon", "Ctrl+Shift+L"),
-    ("Keyboard shortcuts", "keyboard", "F1"),
-    ("Turn game mode on or off", "gamepad-2", ""),
-    ("Turn calm feed on or off", "leaf", ""),
-    ("Switch to the new interface", "square", ""),
+    ("Перейти на главную", "house", ""),
+    ("Перейти в «Интересное»", "compass", ""),
+    ("Перейти в Reels", "clapperboard", ""),
+    ("Перейти в сообщения", "send", ""),
+    ("Перейти к уведомлениям", "heart", "N"),
+    ("Перейти в свой профиль", "user", ""),
+    ("Перейти в настройки", "settings", ""),
+    ("Новое сообщение", "square-pen", ""),
+    ("Обновить ленту", "refresh-cw", "Ctrl+R"),
+    ("Сменить оформление", "moon", "Ctrl+Shift+L"),
+    ("Горячие клавиши", "keyboard", "F1"),
+    ("Включить или выключить игровой режим", "gamepad-2", ""),
+    ("Включить или выключить спокойную ленту", "leaf", ""),
+    ("Переключиться на новый интерфейс", "square", ""),
 ];
 
 #[derive(Clone)]
@@ -908,7 +908,7 @@ impl EventEmitter<PaletteEvent> for Palette {}
 
 impl Palette {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search people, conversations and actions"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск людей, переписок и действий"));
         input.update(cx, |i, cx| i.focus(window, cx));
         let sub = cx.subscribe(&input, |this, input, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
@@ -1119,7 +1119,7 @@ impl Render for Palette {
                             }))
                             .when(self.hits.is_empty(), |d| {
                                 let empty_q = self.input.read(cx).value().trim().is_empty();
-                                let msg = if self.searching.is_some() { "Searching…" } else if empty_q { "Search for people." } else { "No people, conversations or actions match." };
+                                let msg = if self.searching.is_some() { "Поиск…" } else if empty_q { "Найди людей." } else { "Совпадений нет: ни людей, ни переписок, ни действий." };
                                 d.child(div().h(px(64.)).flex().items_center().justify_center().type_style(Type::Callout).text_color(t.text_secondary).child(msg))
                             }),
                     ),
@@ -1162,10 +1162,10 @@ pub struct Toasts {
 impl Toasts {
     pub fn push_random(&mut self, cx: &mut Context<Self>) {
         const SAMPLES: [(&str, &str, usize); 4] = [
-            ("Message sent", "Delivered to Lena Moreau", 0),
-            ("Saved to collection", "Added to “Light studies”", 1),
-            ("Connection is slow", "Images may take a moment", 2),
-            ("Couldn’t refresh feed", "Pull to try again", 3),
+            ("Сообщение отправлено", "Доставлено Лене Моро", 0),
+            ("Сохранено в коллекцию", "Добавлено в «Light studies»", 1),
+            ("Соединение медленное", "Изображения могут загружаться дольше", 2),
+            ("Не удалось обновить ленту", "Потяни, чтобы попробовать снова", 3),
         ];
         let (title, body, kind) = SAMPLES[self.next_id as usize % SAMPLES.len()];
         self.push(title.into(), body.into(), kind, cx);

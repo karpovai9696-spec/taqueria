@@ -16,11 +16,11 @@ enum Section {
     Developer,
 }
 
-const SECTIONS: [(Section, &str, &str, &str); 4] = [
-    (Section::Appearance, "palette", "Appearance", "How taqueria looks on this computer."),
-    (Section::General, "settings-2", "General", "What taqueria does when you're not looking."),
-    (Section::Voice, "mic", "Voice & calls", "Your mic during calls, and shortcuts that work in games."),
-    (Section::Developer, "code", "Developer", "Previews and switches for checking how things behave."),
+const SECTIONS: [(Section, &str, &str, &str, &str); 4] = [
+    (Section::Appearance, "Appearance", "palette", "Оформление", "Как taqueria выглядит на этом компьютере."),
+    (Section::General, "General", "settings-2", "Общие", "Что taqueria делает, пока ты не смотришь."),
+    (Section::Voice, "Voice", "mic", "Голос и звонки", "Твой микрофон во время звонков и горячие клавиши для игр."),
+    (Section::Developer, "Developer", "code", "Разработчику", "Превью и переключатели для проверки поведения."),
 ];
 
 /// One row: title and line on the left, the control on the right.
@@ -84,12 +84,12 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
         .flex()
         .flex_col()
         .gap(px(2.))
-        .child(div().px(px(12.)).pb(px(12.)).ink(T::Title).text_color(i.text).child("Settings"))
-        .children(SECTIONS.iter().map(|&(s, icon, label, _)| {
+        .child(div().px(px(12.)).pb(px(12.)).ink(T::Title).text_color(i.text).child("Настройки"))
+        .children(SECTIONS.iter().map(|&(s, key, icon, label, _)| {
             let on = s == section;
             let at = at.clone();
             div()
-                .id(ElementId::Name(format!("set-sec-{label}").into()))
+                .id(ElementId::Name(format!("set-sec-{key}").into()))
                 .h(px(36.))
                 .px(px(12.))
                 .flex()
@@ -109,16 +109,16 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
                 .child(glyph(icon, 16.).text_color(if on { ink().text } else { ink().text2 }))
                 .child(div().ink(if on { T::BodyStrong } else { T::Body }).text_color(if on { ink().text } else { ink().text2 }).child(label))
         }));
-    let (_, _, title, line) = SECTIONS.iter().find(|(s, ..)| *s == section).copied().unwrap_or(SECTIONS[0]);
+    let (_, _, _, title, line) = SECTIONS.iter().find(|(s, ..)| *s == section).copied().unwrap_or(SECTIONS[0]);
     let body: Vec<AnyElement> = match section {
         Section::Appearance => {
             let reduced = motion::reduced_motion();
             vec![
                 card(super::appearance_rows(window, cx)),
-                group("Motion"),
+                group("Анимация"),
                 card(vec![row(
-                    "Reduce motion",
-                    "Moves land at once and fades stay short. On whenever Windows' animation effects are off.",
+                    "Уменьшить движение",
+                    "Переходы выполняются сразу, а затухания короткие. Включено, когда в Windows отключены эффекты анимации.",
                     switch("set-reduce", reduced, |on, _, cx| {
                         motion::set_reduced_motion(on);
                         cx.set_reduce_motion(on);
@@ -133,27 +133,27 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
             vec![
                 card(vec![
                     row(
-                        "Keep running in the tray when closed",
-                        "Closing hides taqueria; messages and calls keep coming.",
+                        "Работать в трее после закрытия",
+                        "Закрытие прячет taqueria; сообщения и звонки продолжат приходить.",
                         switch("set-tray", crate::classic::settings::tray(), |on, _, cx| {
                             crate::classic::settings::set("tray", on);
                             cx.refresh_windows();
                         }, window, cx),
                     ),
                     row(
-                        "Start with Windows",
-                        "Starts hidden in the tray.",
+                        "Запускать с Windows",
+                        "Запускается скрыто в трее.",
                         switch("set-autostart", crate::classic::settings::start_with_windows(), |on, _, cx| {
                             match net::tray::set_start_with_windows(on) {
                                 Ok(()) => crate::classic::settings::set("start_with_windows", on),
-                                Err(e) => crate::nav::toast(cx, "Couldn't change that", e, 3),
+                                Err(e) => crate::nav::toast(cx, "Не удалось изменить", e, 3),
                             }
                             cx.refresh_windows();
                         }, window, cx),
                     ),
                     row(
-                        "Game mode",
-                        "While a fullscreen game runs: no pop-ups or sounds, lighter background checks. Calls still ring.",
+                        "Игровой режим",
+                        "Пока запущена игра в полный экран: без всплывающих окон и звуков, фоновая проверка реже. Звонки всё равно приходят.",
                         switch("set-game", crate::classic::settings::game_mode(), |on, _, cx| {
                             crate::classic::settings::set("game_mode", on);
                             net::taskbar::GAME_MODE.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -161,25 +161,25 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
                         }, window, cx),
                     ),
                 ]),
-                group("Feed"),
+                group("Лента"),
                 card(vec![row(
-                    "Calm feed",
-                    "Photos from people you follow. No reels, videos or suggestions.",
+                    "Спокойная лента",
+                    "Только фото людей, на которых ты подписан. Без Reels, видео и рекомендаций.",
                     switch("set-calm", crate::classic::settings::calm_feed(), |on, window, cx| {
                         crate::classic::settings::set("calm_feed", on);
                         window.dispatch_action(Box::new(crate::classic::shell::RefreshFeed), cx);
                         cx.refresh_windows();
                     }, window, cx),
                 )]),
-                group("Storage"),
+                group("Хранилище"),
                 card(vec![row(
-                    "Cache location",
-                    SharedString::from(format!("Images and your inbox, so taqueria opens instantly. {}", dir.display())),
+                    "Расположение кэша",
+                    SharedString::from(format!("Картинки и твои сообщения, чтобы taqueria открывалась мгновенно. {}", dir.display())),
                     div()
                         .flex()
                         .gap(px(8.))
-                        .when(custom, |d| d.child(Button::new("set-cache-reset", "Use default").ghost().on_click(|_, _, cx| crate::classic::shell::move_cache(false, cx))))
-                        .child(Button::new("set-cache", "Move…").on_click(|_, _, cx| crate::classic::shell::move_cache(true, cx))),
+                        .when(custom, |d| d.child(Button::new("set-cache-reset", "По умолчанию").ghost().on_click(|_, _, cx| crate::classic::shell::move_cache(false, cx))))
+                        .child(Button::new("set-cache", "Переместить…").on_click(|_, _, cx| crate::classic::shell::move_cache(true, cx))),
                 )]),
             ]
         }
@@ -188,21 +188,21 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
             let capturing = app.ptt_capture;
             let me = cx.entity().downgrade();
             let label: SharedString = if capturing {
-                "Press a key…".into()
+                "Нажми клавишу…".into()
             } else if key == 0 {
-                "Set key".into()
+                "Задать клавишу".into()
             } else {
                 net::hotkey::key_name(key).into()
             };
             vec![
                 card(vec![row(
-                    "Push to talk",
-                    if key == 0 { "Off: your mic follows the mute button." } else { "Hold the key to talk; you're muted otherwise. Esc cancels picking." },
+                    "Кнопка для голоса",
+                    if key == 0 { "Выкл.: микрофон следует за кнопкой отключения звука." } else { "Удерживай клавишу, чтобы говорить; иначе микрофон выключен. Esc отменяет выбор." },
                     div()
                         .flex()
                         .gap(px(8.))
                         .when(key != 0 && !capturing, |d| {
-                            d.child(Button::new("set-ptt-off", "Turn off").ghost().on_click(|_, window, _| {
+                            d.child(Button::new("set-ptt-off", "Отключить").ghost().on_click(|_, window, _| {
                                 crate::classic::settings::set_ptt_key(0);
                                 window.refresh();
                             }))
@@ -229,26 +229,26 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
                             });
                         })),
                 )]),
-                group("In games"),
-                card(vec![row("Mute", "During a call, even while a game has focus.", ui::ink::key_hint("Ctrl Shift M"))]),
+                group("В играх"),
+                card(vec![row("Отключить звук", "Во время звонка, даже когда игра в фокусе.", ui::ink::key_hint("Ctrl Shift M"))]),
             ]
         }
         Section::Developer => {
             let me = cx.entity().downgrade();
             let (m1, m2, m3) = (me.clone(), me.clone(), me.clone());
             vec![card(vec![
-                row("Toast", "Stacks; × or swipe right dismisses.", Button::new("set-toast", "Show one").on_click(move |_, _, cx| drop(m1.update(cx, |a, cx| a.toasts.update(cx, |t, cx| t.push_random(cx)))))),
-                row("Three toasts", "Tests stacking.", Button::new("set-toast-3", "Show three").on_click(move |_, _, cx| drop(m2.update(cx, |a, cx| a.toasts.update(cx, |t, cx| (0..3).for_each(|_| t.push_random(cx))))))),
-                row("Update popup", "What shows when a new version is ready.", Button::new("set-update", "Preview").on_click(move |_, _, cx| {
+                row("Тост", "Складываются стопкой; × или свайп вправо закрывают.", Button::new("set-toast", "Показать один").on_click(move |_, _, cx| drop(m1.update(cx, |a, cx| a.toasts.update(cx, |t, cx| t.push_random(cx)))))),
+                row("Три тоста", "Проверка стопки.", Button::new("set-toast-3", "Показать три").on_click(move |_, _, cx| drop(m2.update(cx, |a, cx| a.toasts.update(cx, |t, cx| (0..3).for_each(|_| t.push_random(cx))))))),
+                row("Окно обновления", "Что показывается, когда новая версия готова.", Button::new("set-update", "Предпросмотр").on_click(move |_, _, cx| {
                     drop(m3.update(cx, |a, cx| {
                         // A dummy setup path: "Restart now" just fails with a toast here.
-                        a.update_ready.get_or_insert_with(|| ("0.0.0".into(), std::path::PathBuf::from("preview"), vec!["clicking a notification opens the chat or post it's about".into(), "this list is what the release notes say".into()]));
+                        a.update_ready.get_or_insert_with(|| ("0.0.0".into(), std::path::PathBuf::from("preview"), vec!["клик по уведомлению открывает чат или публикацию, к которой оно относится".into(), "этот список — то, что написано в примечаниях к релизу".into()]));
                         a.update_prompt = true;
                         cx.notify();
                     }))
                 })),
-                row("Slow motion", "Every animation at 0.2×.", ui::ink::key_hint("F11")),
-                row("Frame-time overlay", "How long each frame takes.", ui::ink::key_hint("F12")),
+                row("Замедленная анимация", "Все анимации на скорости 0.2×.", ui::ink::key_hint("F11")),
+                row("Оверлей времени кадра", "Сколько длится каждый кадр.", ui::ink::key_hint("F12")),
             ])]
         }
     };
@@ -299,7 +299,7 @@ pub(crate) fn update_popup(version: String, setup: std::path::PathBuf, notes: Ve
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(div().ink(T::Sm).text_color(i.text2).child("What's new"))
+            .child(div().ink(T::Sm).text_color(i.text2).child("Что нового"))
             .child(
                 div()
                     .id("update-notes")
@@ -340,8 +340,8 @@ pub(crate) fn update_popup(version: String, setup: std::path::PathBuf, notes: Ve
                     div()
                         .flex()
                         .flex_col()
-                        .child(div().ink(T::Title).text_color(i.text).child(format!("taqueria {version} is ready")))
-                        .child(div().ink(T::Sm).text_color(i.text2).child("Downloaded and verified. Your sign-ins and settings stay.")),
+                        .child(div().ink(T::Title).text_color(i.text).child(format!("taqueria {version} готова")))
+                        .child(div().ink(T::Sm).text_color(i.text2).child("Загружено и проверено. Твои входы и настройки сохранятся.")),
                 ),
         )
         .children(list)
@@ -351,8 +351,8 @@ pub(crate) fn update_popup(version: String, setup: std::path::PathBuf, notes: Ve
                 .flex()
                 .justify_end()
                 .gap(px(8.))
-                .child(Button::new("update-later", "Later").ghost().on_click(move |_, _, cx| close(cx)))
-                .child(Button::new("update-now", "Restart now").primary().on_click(move |_, _, cx| crate::classic::shell::restart_to_update(&setup, cx))),
+                .child(Button::new("update-later", "Позже").ghost().on_click(move |_, _, cx| close(cx)))
+                .child(Button::new("update-now", "Перезапустить сейчас").primary().on_click(move |_, _, cx| crate::classic::shell::restart_to_update(&setup, cx))),
         );
     div()
         .id("update-layer")

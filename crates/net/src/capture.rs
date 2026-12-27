@@ -102,7 +102,7 @@ impl Recorder {
         })()
         .map_err(|x| {
             if x.code().0 as u32 == 0x8007_0005 {
-                "Microphone access is off for desktop apps (Windows Settings → Privacy → Microphone).".to_owned()
+                "Доступ к микрофону выключен для классических приложений (Параметры Windows → Конфиденциальность → Микрофон).".to_owned()
             } else {
                 e(x)
             }
@@ -118,7 +118,7 @@ impl Recorder {
         self.capture.StopRecordAsync().map_err(e)?.join().map_err(e)?;
         let _ = self.capture.Close();
         let wav = std::fs::read(&self.wav).map_err(|x| x.to_string())?;
-        let (amplitudes, duration_ms) = waveform(&wav).ok_or("couldn't read the recording")?;
+        let (amplitudes, duration_ms) = waveform(&wav).ok_or("Не удалось прочитать запись")?;
         let m4a_path = self.wav.with_extension("m4a");
         (|| -> windows_core::Result<()> {
             let src = StorageFile::GetFileFromPathAsync(&HSTRING::from(self.wav.to_string_lossy().as_ref()))?.join()?;
@@ -126,7 +126,7 @@ impl Recorder {
             let dst = folder.CreateFileAsync(&HSTRING::from("voice.m4a"), CreationCollisionOption::ReplaceExisting)?.join()?;
             let prepared = MediaTranscoder::new()?.PrepareFileTranscodeAsync(&src, &dst, &MediaEncodingProfile::CreateM4a(AudioEncodingQuality::Medium)?)?.join()?;
             if !prepared.CanTranscode()? {
-                return Err(windows_core::Error::new(windows_core::HRESULT(0x8000_4005u32 as i32), "can't convert the recording"));
+                return Err(windows_core::Error::new(windows_core::HRESULT(0x8000_4005u32 as i32), "Не удалось сконвертировать запись"));
             }
             prepared.TranscodeAsync()?.join()
         })()

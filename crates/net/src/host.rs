@@ -206,7 +206,7 @@ fn create(profile_dir: &std::path::Path) -> Result<Host, String> {
                     with_host(|h| {
                         h.navigating = false;
                         if ok == Some(false) && !h.logging_in {
-                            fail_all(h, "instagram.com could not be reached");
+                            fail_all(h, "Не удалось связаться с instagram.com");
                         }
                     });
                     Ok(())
@@ -249,7 +249,7 @@ unsafe fn create_window() -> windows::core::Result<HWND> {
         CreateWindowExW(
             WINDOW_EX_STYLE::default(),
             w!("LumenWebView2Host"),
-            w!("Sign in to Instagram · taqueria"),
+            w!("Вход в Instagram · taqueria"),
             WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
             CW_USEDEFAULT,
             CW_USEDEFAULT,
@@ -364,7 +364,7 @@ fn handle(cmd: Command) -> bool {
             navigate(h, &url);
         }
         Command::Shutdown => {
-            fail_all(h, "shutting down");
+            fail_all(h, "Работа завершается");
             close_call(h);
             unsafe {
                 if let Some(rt) = h.realtime.take() {
@@ -734,7 +734,7 @@ fn exec(h: &mut Host, id: u64, script: &str) {
     let handler = ExecuteScriptCompletedHandler::create(Box::new(|_, _| Ok(())));
     if let Err(e) = unsafe { h.webview.ExecuteScript(*js.as_ref().as_pcwstr(), &handler) } {
         if let Some(reply) = h.pending.remove(&id) {
-            let _ = reply.send(Err(format!("ExecuteScript: {e}")));
+            let _ = reply.send(Err(format!("Не удалось выполнить скрипт: {e}")));
         }
     }
 }

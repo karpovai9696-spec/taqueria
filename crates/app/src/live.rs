@@ -119,7 +119,7 @@ impl InstagramDataSource {
     pub fn new(client: Arc<Client>) -> Self {
         let mut reg = Registry::default();
         // Index 0 is always the viewer; the real username fills in once tokens load.
-        reg.user("you", "You", "");
+        reg.user("you", "Ты", "");
         InstagramDataSource { client, reg: Mutex::new(reg) }
     }
 
@@ -206,14 +206,14 @@ impl InstagramDataSource {
                 (None, Some(m)) => {
                     // Instagram's own snippet when it sends one, else worded by kind like its rows.
                     let what = || match () {
-                        _ if last_from_me => format!("You sent {}", api::sent_what(m)),
-                        _ if t.is_group && !m.sender_username.is_empty() => format!("{} sent {}", m.sender_username, api::sent_what(m)),
-                        _ => format!("Sent {}", api::sent_what(m)),
+                        _ if last_from_me => format!("Ты отправил: {}", api::sent_what(m)),
+                        _ if t.is_group && !m.sender_username.is_empty() => format!("{} отправил: {}", m.sender_username, api::sent_what(m)),
+                        _ => format!("Отправлено: {}", api::sent_what(m)),
                     };
                     let text = m.text.clone().or_else(|| m.admin.clone()).unwrap_or_else(|| if m.snippet.is_empty() { what() } else { m.snippet.clone() });
                     // Like Instagram: "You: hi", and in groups "name: hi".
                     if last_from_me && m.text.is_some() {
-                        format!("You: {text}")
+                        format!("Ты: {text}")
                     } else if t.is_group && m.text.is_some() && !m.sender_username.is_empty() {
                         format!("{}: {text}", m.sender_username)
                     } else {
@@ -296,7 +296,7 @@ impl InstagramDataSource {
                     (Some(x), _, _) => MessageBody::Image { seed: url_seed(&x.url), aspect: aspect(x.width, x.height) },
                     (None, Some(ms), _) => MessageBody::Voice { ms, url: m.audio_url.clone() },
                     (None, None, Some(text)) => MessageBody::Text(text.clone()),
-                    _ => MessageBody::Notice(if m.snippet.is_empty() { "Sent an attachment".into() } else { m.snippet.clone() }),
+                    _ => MessageBody::Notice(if m.snippet.is_empty() { "Отправлено вложение".into() } else { m.snippet.clone() }),
                 };
                 Message {
                     id: msg_id(&m.id),
@@ -333,15 +333,15 @@ impl InstagramDataSource {
     }
 
     fn media_pk(&self, post: &Post) -> Result<String, String> {
-        self.reg.lock().unwrap().media.get(&post.id).cloned().ok_or_else(|| "post not loaded from Instagram".to_owned())
+        self.reg.lock().unwrap().media.get(&post.id).cloned().ok_or_else(|| "Публикация не загружена из Instagram".to_owned())
     }
 
     fn user_pk_of(&self, user: u64) -> Result<String, String> {
-        self.reg.lock().unwrap().pks.get(&user).cloned().ok_or_else(|| "unknown Instagram user".to_owned())
+        self.reg.lock().unwrap().pks.get(&user).cloned().ok_or_else(|| "Неизвестный пользователь Instagram".to_owned())
     }
 
     fn thread(&self, thread: u64) -> Result<ThreadIds, String> {
-        self.reg.lock().unwrap().threads.get(&thread).cloned().ok_or_else(|| "thread not loaded from Instagram".to_owned())
+        self.reg.lock().unwrap().threads.get(&thread).cloned().ok_or_else(|| "Чат не загружен из Instagram".to_owned())
     }
 
     /// Register a list of people; logs and returns nothing on failure.
@@ -726,7 +726,7 @@ impl DataSource for InstagramDataSource {
     }
 
     fn call_start(&self, thread: &Thread, video: bool) -> Result<(), String> {
-        let (fbid, _) = self.thread_ids(thread.id).ok_or("chat not loaded from Instagram")?;
+        let (fbid, _) = self.thread_ids(thread.id).ok_or("Чат не загружен из Instagram")?;
         self.client.net().call_start(&fbid, video);
         Ok(())
     }
@@ -861,7 +861,7 @@ impl DataSource for InstagramDataSource {
 
     fn react_message(&self, thread: &Thread, message: &Message, emoji: char, on: bool) -> Result<(), String> {
         let t = self.thread(thread.id)?;
-        let mid = self.reg.lock().unwrap().msgs.get(&message.id).cloned().ok_or("message not loaded from Instagram")?;
+        let mid = self.reg.lock().unwrap().msgs.get(&message.id).cloned().ok_or("Сообщение не загружено из Instagram")?;
         self.client.react(&t.fbid, &mid, &emoji.to_string(), on)
     }
 
@@ -901,25 +901,25 @@ impl DataSource for InstagramDataSource {
 
     fn set_comment_like(&self, _post: &Post, comment: &CommentData, on: bool) -> Result<(), String> {
         if comment.key.is_empty() {
-            return Err("comment not confirmed yet".into());
+            return Err("Комментарий ещё не подтверждён".into());
         }
         self.client.set_comment_like(&comment.key, on)
     }
 
     fn delete_comment(&self, post: &Post, comment: &CommentData) -> Result<(), String> {
         if comment.key.is_empty() {
-            return Err("comment not confirmed yet".into());
+            return Err("Комментарий ещё не подтверждён".into());
         }
         self.client.delete_comment(&self.media_pk(post)?, &comment.key)
     }
 
     fn set_story_like(&self, story: &Story, segment: usize, on: bool) -> Result<(), String> {
-        let (_, frame) = self.reg.lock().unwrap().frames.get(&(story.user, segment)).cloned().ok_or("story frame not loaded from Instagram")?;
+        let (_, frame) = self.reg.lock().unwrap().frames.get(&(story.user, segment)).cloned().ok_or("Кадр истории не загружен из Instagram")?;
         self.client.set_story_like(&frame.pk, on)
     }
 
     fn story_reply(&self, story: &Story, segment: usize, text: &str) -> Result<(), String> {
-        let (reel, frame) = self.reg.lock().unwrap().frames.get(&(story.user, segment)).cloned().ok_or("story frame not loaded from Instagram")?;
+        let (reel, frame) = self.reg.lock().unwrap().frames.get(&(story.user, segment)).cloned().ok_or("Кадр истории не загружен из Instagram")?;
         let owner = self.user_pk_of(story.user)?;
         let thread = self.thread_for_user(story.user).and_then(|id| self.thread(id).ok()).map(|t| t.fbid);
         self.client.story_reply(&frame.pk, &reel, text, thread.as_deref(), &owner)
@@ -955,18 +955,18 @@ impl DataSource for InstagramDataSource {
     }
 
     fn send_gif(&self, thread: &Thread, gif: &GifItem, sticker: bool) -> Result<(), String> {
-        let t = self.thread(thread.id).map_err(|_| "Send a text message first to start this chat".to_owned())?;
+        let t = self.thread(thread.id).map_err(|_| "Сначала отправь текстовое сообщение, чтобы начать этот чат".to_owned())?;
         self.client.send_gif(&t.fbid, &gif.id, sticker)
     }
 
     fn send_photo(&self, thread: &Thread, bytes: &[u8], filename: &str, mime: &str) -> Result<(), String> {
-        let t = self.thread(thread.id).map_err(|_| "Send a text message first to start this chat".to_owned())?;
+        let t = self.thread(thread.id).map_err(|_| "Сначала отправь текстовое сообщение, чтобы начать этот чат".to_owned())?;
         let id = self.client.upload_attachment(bytes, filename, mime, None)?;
         self.client.send_attachment(&t.fbid, &id, None).map(drop)
     }
 
     fn send_voice(&self, thread: &Thread, m4a: &[u8], amplitudes: &[f32]) -> Result<(), String> {
-        let t = self.thread(thread.id).map_err(|_| "Send a text message first to start this chat".to_owned())?;
+        let t = self.thread(thread.id).map_err(|_| "Сначала отправь текстовое сообщение, чтобы начать этот чат".to_owned())?;
         let id = self.client.upload_attachment(m4a, "voice.m4a", "audio/mp4", Some((amplitudes.to_vec(), net::capture::WAVE_RATE)))?;
         self.client.send_attachment(&t.fbid, &id, None).map(drop)
     }
@@ -1106,19 +1106,19 @@ impl DataSource for InstagramDataSource {
 
     fn edit_message(&self, thread: &Thread, message: &Message, text: &str) -> Result<(), String> {
         let t = self.thread(thread.id)?;
-        let mid = self.reg.lock().unwrap().msgs.get(&message.id).cloned().ok_or("message not loaded from Instagram")?;
+        let mid = self.reg.lock().unwrap().msgs.get(&message.id).cloned().ok_or("Сообщение не загружено из Instagram")?;
         self.client.edit_message(&t.fbid, &mid, text)
     }
 
     fn unsend(&self, thread: &Thread, message: &Message) -> Result<(), String> {
         let t = self.thread(thread.id)?;
-        let mid = self.reg.lock().unwrap().msgs.get(&message.id).cloned().ok_or("message not loaded from Instagram")?;
+        let mid = self.reg.lock().unwrap().msgs.get(&message.id).cloned().ok_or("Сообщение не загружено из Instagram")?;
         let tid = if t.thread_id.is_empty() { t.fbid.clone() } else { t.thread_id.clone() };
         self.client.unsend(&tid, &mid)
     }
 
     fn forward(&self, from: &Thread, message: &Message, to: &Thread) -> Result<(), String> {
-        let to_ids = self.thread(to.id).map_err(|_| "Open that chat once, then forward to it".to_owned())?;
+        let to_ids = self.thread(to.id).map_err(|_| "Открой этот чат один раз, а потом пересылай в него".to_owned())?;
         let (att, share) = {
             let reg = self.reg.lock().unwrap();
             (reg.attachments.get(&message.id).cloned(), reg.shares.get(&message.id).cloned())
@@ -1127,7 +1127,7 @@ impl DataSource for InstagramDataSource {
             (MessageBody::Text(text), _, _) => self.client.send_text(&to_ids.fbid, text).map(drop),
             (_, _, Some(media_id)) => self.client.share_media(&media_id, Some(&to_ids.fbid), ""),
             (_, Some(fbid), _) => self.client.forward_media(&to_ids.fbid, &fbid, &self.thread(from.id)?.fbid),
-            _ => Err("This kind of message can't be forwarded from taqueria yet".into()),
+            _ => Err("Такие сообщения пока нельзя пересылать из taqueria".into()),
         }
     }
 
@@ -1159,7 +1159,7 @@ impl DataSource for InstagramDataSource {
 
     fn grid_page(&self, user: u64, tab: usize, cursor: Option<&str>) -> (Vec<Post>, Option<String>) {
         let page = match tab {
-            0 => self.reg.lock().unwrap().users.get(user as usize).map(|u| u.username.clone()).ok_or_else(|| "unknown user".to_owned()).and_then(|name| self.client.user_posts(&name, cursor)),
+            0 => self.reg.lock().unwrap().users.get(user as usize).map(|u| u.username.clone()).ok_or_else(|| "Неизвестный пользователь".to_owned()).and_then(|name| self.client.user_posts(&name, cursor)),
             2 => self.user_pk_of(user).and_then(|pk| self.client.reposts_page(&pk, cursor)),
             3 => self.user_pk_of(user).and_then(|pk| self.client.tagged_page(&pk, cursor)),
             _ => return (Vec::new(), None),

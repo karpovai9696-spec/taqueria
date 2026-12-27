@@ -29,7 +29,7 @@ unsafe impl Sync for Session {}
 fn session() -> Result<&'static Session, String> {
     static S: OnceLock<Session> = OnceLock::new();
     let s = S.get_or_init(|| Session(unsafe { WinHttpOpen(w!("Lumen"), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, PCWSTR::null(), PCWSTR::null(), 0) }));
-    if s.0.is_null() { Err("WinHttpOpen failed".into()) } else { Ok(s) }
+    if s.0.is_null() { Err("Не удалось инициализировать WinHTTP".into()) } else { Ok(s) }
 }
 
 struct Handle(*mut core::ffi::c_void);
@@ -45,7 +45,7 @@ impl Drop for Handle {
 
 /// Blocking GET of an allowed CDN URL. Call from a worker thread.
 pub fn get(url: &str) -> Result<Vec<u8>, String> {
-    let (host, path) = allowed(url).ok_or_else(|| "not an Instagram CDN URL".to_owned())?;
+    let (host, path) = allowed(url).ok_or_else(|| "Недопустимый адрес CDN Instagram".to_owned())?;
     // JPEG decodes everywhere; ask for it rather than HEIC/AVIF.
     fetch(host, path, "Accept: image/jpeg,image/webp;q=0.9,*/*;q=0.5\r\n", MAX_BYTES)
 }
@@ -53,10 +53,10 @@ pub fn get(url: &str) -> Result<Vec<u8>, String> {
 /// Blocking GET from GitHub (release info and downloads; WinHTTP follows GitHub's redirect to its
 /// download host itself). Call from a worker thread.
 pub fn get_github(url: &str, max: usize) -> Result<Vec<u8>, String> {
-    let rest = url.strip_prefix("https://").ok_or("not https")?;
+    let rest = url.strip_prefix("https://").ok_or("Адрес должен начинаться с https")?;
     let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
     if !matches!(host, "api.github.com" | "github.com") {
-        return Err(format!("{host} isn't GitHub"));
+        return Err(format!("{host} — это не GitHub"));
     }
     fetch(host, path, "Accept: application/vnd.github+json, application/octet-stream\r\n", max)
 }
@@ -66,20 +66,20 @@ fn fetch(host: &str, path: &str, accept: &str, max: usize) -> Result<Vec<u8>, St
     unsafe {
         let conn = Handle(WinHttpConnect(s.0, &HSTRING::from(host), 443, 0));
         if conn.0.is_null() {
-            return Err(format!("connect to {host} failed"));
+            return Err(format!("Не удалось подключиться к {host}"));
         }
         let object = HSTRING::from(format!("/{path}"));
         let req = Handle(WinHttpOpenRequest(conn.0, w!("GET"), &object, PCWSTR::null(), PCWSTR::null(), std::ptr::null(), WINHTTP_FLAG_SECURE));
         if req.0.is_null() {
-            return Err("open request failed".into());
+            return Err("Не удалось создать запрос".into());
         }
         let headers: Vec<u16> = accept.encode_utf16().collect();
-        WinHttpSendRequest(req.0, Some(&headers), None, 0, 0, 0).map_err(|e| format!("send: {e}"))?;
-        WinHttpReceiveResponse(req.0, std::ptr::null_mut()).map_err(|e| format!("receive: {e}"))?;
+        WinHttpSendRequest(req.0, Some(&headers), None, 0, 0, 0).map_err(|e| format!("ошибка отправки запроса: {e}"))?;
+        WinHttpReceiveResponse(req.0, std::ptr::null_mut()).map_err(|e| format!("ошибка получения ответа: {e}"))?;
         let mut status = 0u32;
         let mut len = 4u32;
         WinHttpQueryHeaders(req.0, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, PCWSTR::null(), Some(&mut status as *mut u32 as *mut _), &mut len, std::ptr::null_mut())
-            .map_err(|e| format!("status: {e}"))?;
+            .map_err(|e| format!("ошибка чтения статуса: {e}"))?;
         if status != 200 {
             return Err(format!("HTTP {status}"));
         }
@@ -87,13 +87,13 @@ fn fetch(host: &str, path: &str, accept: &str, max: usize) -> Result<Vec<u8>, St
         let mut buf = vec![0u8; 64 * 1024];
         loop {
             let mut read = 0u32;
-            WinHttpReadData(req.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut read).map_err(|e| format!("read: {e}"))?;
+            WinHttpReadData(req.0, buf.as_mut_ptr().cast(), buf.len() as u32, &mut read).map_err(|e| format!("ошибка чтения ответа: {e}"))?;
             if read == 0 {
                 return Ok(out);
             }
             out.extend_from_slice(&buf[..read as usize]);
             if out.len() > max {
-                return Err("response too large".into());
+                return Err("Ответ слишком большой".into());
             }
         }
     }

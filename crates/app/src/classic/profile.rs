@@ -204,7 +204,7 @@ fn list_focus(cx: &mut App) -> FocusHandle {
 }
 
 fn open_list(owner: u64, followers: bool, window: &mut Window, cx: &mut App) {
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder("Search"));
+    let input = cx.new(|cx| InputState::new(window, cx).placeholder("Поиск"));
     let sub = cx.subscribe(&input, |input, ev: &InputEvent, cx| {
         if matches!(ev, InputEvent::Change) {
             let q = input.read(cx).value().to_string();
@@ -297,7 +297,7 @@ pub(crate) fn message(user: u64, cx: &mut App) {
         let thread = cx.background_executor().spawn(async move { source.thread_for_user(user) }).await;
         let _ = cx.update(|cx| match thread {
             Some(t) => crate::classic::shell::open_thread(cx, t),
-            None => crate::classic::shell::toast(cx, "No conversation yet", "Start one from Messages.", 2),
+            None => crate::classic::shell::toast(cx, "Переписки пока нет", "Начни её в разделе «Сообщения».", 2),
         });
     })
     .detach();
@@ -418,7 +418,7 @@ fn saved_collections(cx: &mut App) -> Option<gpui_kit::AnyElement> {
             .flex_row()
             .flex_wrap()
             .gap_2()
-            .child(chip(ElementId::Name("saved-all".into()), "All posts".into(), pick.is_none(), None))
+            .child(chip(ElementId::Name("saved-all".into()), "Все публикации".into(), pick.is_none(), None))
             .children(cols.iter().enumerate().map(|(i, c)| chip(ElementId::NamedInteger("saved-col".into(), i as u64), c.name.clone(), pick == Some(i), Some(i))))
             .into_any_element(),
     )
@@ -686,18 +686,18 @@ impl RenderOnce for Profile {
                 .flex()
                 .flex_row()
                 .gap_2()
-                .child(big_button("edit-profile", "Edit profile", false).on_click(|_, _, cx| crate::classic::shell::open_edit_profile(cx)))
-                .child(big_button("view-archive", "View archive", false).on_click(|_, _, cx| crate::classic::shell::open_archive(cx, false)))
+                .child(big_button("edit-profile", "Редактировать профиль", false).on_click(|_, _, cx| crate::classic::shell::open_edit_profile(cx)))
+                .child(big_button("view-archive", "Открыть архив", false).on_click(|_, _, cx| crate::classic::shell::open_archive(cx, false)))
         } else {
             div()
                 .flex()
                 .flex_row()
                 .gap_2()
                 .child(
-                    big_button("profile-follow", if following { "Following" } else if requested { "Requested" } else { "Follow" }, !following && !requested)
+                    big_button("profile-follow", if following { "Вы подписаны" } else if requested { "Запрошено" } else { "Подписаться" }, !following && !requested)
                         .on_click(move |_, _, cx| crate::classic::data::set_following_hint(cx, me, !following && !requested, private)),
                 )
-                .child(big_button("profile-message", "Message", false).on_click(move |_, _, cx| message(me, cx)))
+                .child(big_button("profile-message", "Написать", false).on_click(move |_, _, cx| message(me, cx)))
         };
 
         // Instagram's "<name> wants to follow you" bar over a requester's profile.
@@ -712,7 +712,7 @@ impl RenderOnce for Profile {
                 .flex_col()
                 .items_center()
                 .gap_3()
-                .child(div().flex().flex_row().items_center().gap_2().type_style(Type::Body).text_color(t.text).child(icon("user", 18., t.text)).child(format!("{} wants to follow you", u.username)))
+                .child(div().flex().flex_row().items_center().gap_2().type_style(Type::Body).text_color(t.text).child(icon("user", 18., t.text)).child(format!("{} хочет подписаться на тебя", u.username)))
                 .child(crate::classic::panels::request_buttons(me, cx))
         });
         let header = div()
@@ -742,7 +742,7 @@ impl RenderOnce for Profile {
                                     .gap_2()
                                     .child(div().type_style(Type::Title2).font_weight(FontWeight::BOLD).text_color(t.text).child(u.username.clone()))
                                     .when(p.verified, |d| d.child(icon("circle-check", 18., t.accent)))
-                                    .child(IconButton::new("profile-settings", if own { "settings" } else { "ellipsis" }).side(24.).color(t.text).tooltip(if own { "Settings" } else { "More options" }).on_click(move |e, _, cx| {
+                                    .child(IconButton::new("profile-settings", if own { "settings" } else { "ellipsis" }).side(24.).color(t.text).tooltip(if own { "Настройки" } else { "Ещё" }).on_click(move |e, _, cx| {
                                         if own { crate::classic::shell::jump(cx, 5) } else { crate::classic::ctxmenu::profile_menu(cx, e.position(), who) }
                                     })),
                             )
@@ -751,9 +751,9 @@ impl RenderOnce for Profile {
                                     .flex()
                                     .flex_row()
                                     .gap(px(32.))
-                                    .child(stat(count(p.posts), "posts"))
-                                    .child(div().id("profile-followers").when(!locked, |d| d.cursor_pointer().on_click(move |_, w, cx| open_list(me, true, w, cx))).child(stat(count(followers), "followers")))
-                                    .child(div().id("profile-following").when(!locked, |d| d.cursor_pointer().on_click(move |_, w, cx| open_list(me, false, w, cx))).child(stat(count(p.following), "following"))),
+                                    .child(stat(count(p.posts), "публикации"))
+                                    .child(div().id("profile-followers").when(!locked, |d| d.cursor_pointer().on_click(move |_, w, cx| open_list(me, true, w, cx))).child(stat(count(followers), "подписчики")))
+                                    .child(div().id("profile-following").when(!locked, |d| d.cursor_pointer().on_click(move |_, w, cx| open_list(me, false, w, cx))).child(stat(count(p.following), "подписки"))),
                             )
                             .child(
                                 div()
@@ -768,7 +768,7 @@ impl RenderOnce for Profile {
                                                 .id("profile-bio-more")
                                                 .cursor_pointer()
                                                 .text_color(t.text_secondary)
-                                                .child("more")
+                                                .child("ещё")
                                                 .on_click(move |_, _, cx| update_state(me, cx, |s| s.bio_open = true)),
                                         )
                                     }),
@@ -805,7 +805,7 @@ impl RenderOnce for Profile {
                                             .p(px(3.))
                                             .child(div().size_full().rounded(radius::FULL).bg(t.surface2).flex().items_center().justify_center().child(icon("plus", 44., t.text_tertiary))),
                                     )
-                                    .child(div().type_style(Type::Caption).text_color(t.text).child("New")),
+                                    .child(div().type_style(Type::Caption).text_color(t.text).child("Новый")),
                             )
                         })
                         .children(p.highlights.iter().enumerate().map(|(i, h)| {
@@ -871,7 +871,7 @@ impl RenderOnce for Profile {
                     s.tab = i;
                 }
             });
-            div().mt(px(32.)).mb(px(16.)).w(px(grid_w)).flex().justify_center().child(ui::ink::segmented(ElementId::NamedInteger("profile-tabs".into(), self.user), &["Posts", "Saved", "Reposts", "Tagged"], tab, pick, window, cx))
+            div().mt(px(32.)).mb(px(16.)).w(px(grid_w)).flex().justify_center().child(ui::ink::segmented(ElementId::NamedInteger("profile-tabs".into(), self.user), &["Публикации", "Сохранённое", "Репосты", "Отметки"], tab, pick, window, cx))
         } else {
             tabs
         };
@@ -887,7 +887,7 @@ impl RenderOnce for Profile {
         let tab_key = (self.user, if saved_tab { pick.map_or(1, |i| 1000 + i) } else { tab });
         let tab_fail = cx.default_global::<ProfileUi>().tab_fails.get(&tab_key).cloned();
         let body = if locked {
-            ui::empty_state("lock", "This account is private", "Follow this account to see their photos and videos.", None, cx)
+            ui::empty_state("lock", "Это закрытый аккаунт", "Подпишись, чтобы видеть его фото и видео.", None, cx)
         } else if tab == 0 && !p.grid.is_empty() {
             // The profile's first page, then any pages loaded as you scrolled.
             let ui = cx.default_global::<ProfileUi>();
@@ -911,11 +911,11 @@ impl RenderOnce for Profile {
             )
         } else {
             match (tab, own) {
-                (0, true) => ui::empty_state("camera", "Share Photos", "When you share photos, they will appear on your profile.", None, cx),
-                (0, false) => ui::empty_state("camera", "No Posts Yet", "", None, cx),
-                (1, _) => ui::empty_state("bookmark", "Save", "Save photos you want to see again. Only you can see what you've saved.", None, cx),
-                (2, _) => ui::empty_state("repeat-2", "Reposts", "Reposts will show up here.", None, cx),
-                _ => ui::empty_state("square-user", "Photos of you", "When people tag you in photos, they'll appear here.", None, cx),
+                (0, true) => ui::empty_state("camera", "Поделись фото", "Когда ты поделишься фото, они появятся в твоём профиле.", None, cx),
+                (0, false) => ui::empty_state("camera", "Публикаций пока нет", "", None, cx),
+                (1, _) => ui::empty_state("bookmark", "Сохранить", "Сохраняй фото, которые захочешь увидеть снова. Видеть сохранённое можешь только ты.", None, cx),
+                (2, _) => ui::empty_state("repeat-2", "Репосты", "Здесь появятся репосты.", None, cx),
+                _ => ui::empty_state("square-user", "Фото с тобой", "Когда тебя отметят на фото, они появятся здесь.", None, cx),
             }
         };
 
@@ -1007,7 +1007,7 @@ fn people_list(window: &mut Window, cx: &mut App) -> gpui_kit::AnyElement {
                 .justify_center()
                 .type_style(Type::Callout)
                 .text_color(t.text_secondary)
-                .child(if searching { "No one matches." } else if followers { "No followers to show." } else { "Not following anyone to show." })
+                .child(if searching { "Никого не найдено." } else if followers { "Пока нет подписчиков." } else { "Пока нет подписок." })
                 .into_any_element(),
         ],
         Some(ids) => ids
@@ -1050,7 +1050,7 @@ fn people_list(window: &mut Window, cx: &mut App) -> gpui_kit::AnyElement {
                                 .flex()
                                 .items_center()
                                 .on_click(move |_, _, cx| crate::classic::data::set_following(cx, id, !follows))
-                                .child(div().relative().type_style(Type::BodyStrong).text_color(if follows { t.text } else { t.on_accent_fill }).child(if follows { "Following" } else { "Follow" })),
+                                .child(div().relative().type_style(Type::BodyStrong).text_color(if follows { t.text } else { t.on_accent_fill }).child(if follows { "Вы подписаны" } else { "Подписаться" })),
                         )
                     })
                     .into_any_element()
@@ -1089,8 +1089,8 @@ fn people_list(window: &mut Window, cx: &mut App) -> gpui_kit::AnyElement {
                         .justify_center()
                         .border_b_1()
                         .border_color(t.border_subtle)
-                        .child(div().type_style(Type::BodyStrong).text_color(t.text).child(if followers { "Followers" } else { "Following" }))
-                        .child(div().absolute().right(px(8.)).child(IconButton::new("people-close", "x").side(20.).color(t.text).tooltip("Close").on_click(|_, _, cx| close_list(cx)))),
+                        .child(div().type_style(Type::BodyStrong).text_color(t.text).child(if followers { "Подписчики" } else { "Подписки" }))
+                        .child(div().absolute().right(px(8.)).child(IconButton::new("people-close", "x").side(20.).color(t.text).tooltip("Закрыть").on_click(|_, _, cx| close_list(cx)))),
                 )
                 .child(
                     div()

@@ -466,5 +466,5 @@ pub fn empty_state(glyph: &str, title: impl Into<SharedString>, body: impl Into<
 
 /// A failed load: "Couldn't load", a short reason and "Try again".
 pub fn error_state(reason: impl Into<SharedString>, on_retry: impl Fn(&mut Window, &mut App) + 'static, cx: &App) -> AnyElement {
-    empty_state("triangle-alert", "Couldn't load", reason, Some(("Try again", Rc::new(move |_, w, cx| on_retry(w, cx)))), cx)
+    empty_state("triangle-alert", "Не удалось загрузить", reason, Some(("Повторить", Rc::new(move |_, w, cx| on_retry(w, cx)))), cx)
 }

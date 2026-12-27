@@ -21,7 +21,7 @@ fn sicnorp_color() -> gpui_kit::Hsla {
 fn devices_menu(at: gpui_kit::Point<gpui_kit::Pixels>, cx: &mut App) {
     let saved = crate::classic::settings::call_devices();
     let mut items = Vec::new();
-    for (kind, which, title) in [("audioinput", "mic", "Microphone"), ("videoinput", "cam", "Camera"), ("audiooutput", "speaker", "Speaker")] {
+    for (kind, which, title) in [("audioinput", "mic", "Микрофон"), ("videoinput", "cam", "Камера"), ("audiooutput", "speaker", "Динамик")] {
         let list: Vec<_> = cx.global::<Call>().devices.iter().filter(|d| d.0 == kind).cloned().collect();
         if list.is_empty() {
             continue;
@@ -30,7 +30,7 @@ fn devices_menu(at: gpui_kit::Point<gpui_kit::Pixels>, cx: &mut App) {
         items.push(crate::classic::ctxmenu::header(title));
         for (i, (_, id, label)) in list.into_iter().enumerate() {
             // Windows' default is listed as "Default - <device>"; say "Default (<device>)".
-            let label = label.strip_prefix("Default - ").map_or(label.clone(), |d| format!("Default ({d})"));
+            let label = label.strip_prefix("Default - ").map_or(label.clone(), |d| format!("По умолчанию ({d})"));
             let on = id == current || (current == "default" && i == 0);
             items.push(
                 crate::classic::ctxmenu::item(label, move |cx| {
@@ -111,7 +111,7 @@ impl gpui_kit::Render for Popout {
                     .flex_row()
                     .items_center()
                     .child(div().flex_1().h_full().flex().items_center().window_control_area(gpui_kit::WindowControlArea::Drag).type_style(Type::Caption).text_color(t.text_secondary).child(name))
-                    .child(IconButton::new("popout-back", "maximize-2").side(14.).tooltip("Back to taqueria").on_click(|_, window, cx| {
+                    .child(IconButton::new("popout-back", "maximize-2").side(14.).tooltip("Вернуться в taqueria").on_click(|_, window, cx| {
                         // Close this window itself, whether or not its handle was recorded.
                         pop_in(cx);
                         window.remove_window();
@@ -150,7 +150,7 @@ fn controls(cx: &App) -> gpui_kit::Div {
                 IconButton::new("call-mute", "mic")
                     .color(if c.muted { t.danger } else { t.text })
                     .fill(t.surface3)
-                    .tooltip(if c.muted { "Unmute" } else { "Mute" })
+                    .tooltip(if c.muted { "Включить звук" } else { "Отключить звук" })
                     .on_click(|_, _, cx| toggle_mute(cx)),
             )
             // Instagram allows the camera only in video calls (a voice call can't add it on web).
@@ -159,7 +159,7 @@ fn controls(cx: &App) -> gpui_kit::Div {
                     IconButton::new("call-camera", if c.camera_on { "video" } else { "video-off" })
                         .color(if c.camera_on { t.text } else { t.text_secondary })
                         .fill(if c.camera_on { t.surface4 } else { t.surface3 })
-                        .tooltip(if c.camera_on { "Turn off camera" } else { "Turn on camera" })
+                        .tooltip(if c.camera_on { "Выключить камеру" } else { "Включить камеру" })
                         .on_click(|_, _, cx| toggle_camera(cx)),
                 )
             })
@@ -171,18 +171,18 @@ fn controls(cx: &App) -> gpui_kit::Div {
                 IconButton::new("call-share", if on { "monitor-x" } else { "monitor-up" })
                     .color(if on { t.success } else { t.text })
                     .fill(if on { t.surface4 } else { t.surface3 })
-                    .tooltip(if on { "Stop sharing your screen" } else { "Share your screen" })
+                    .tooltip(if on { "Остановить показ экрана" } else { "Показать экран" })
                     .on_click(move |_, _, cx| cx.global::<Data>().0.clone().call_cmd(if on { "share-off" } else { "share-on" })),
             )
         })
         .when(live && !c.devices.is_empty(), |d| {
-            d.child(IconButton::new("call-devices", "settings").color(t.text).fill(t.surface3).tooltip("Mic, camera and speaker").on_click(|e, _, cx| devices_menu(e.position(), cx)))
+            d.child(IconButton::new("call-devices", "settings").color(t.text).fill(t.surface3).tooltip("Микрофон, камера и динамик").on_click(|e, _, cx| devices_menu(e.position(), cx)))
         })
         .when(live && !c.popped, |d| {
-            d.child(IconButton::new("call-popout", "picture-in-picture-2").color(t.text).fill(t.surface3).tooltip("Pop out (stays on top)").on_click(|_, _, cx| pop_out(cx)))
+            d.child(IconButton::new("call-popout", "picture-in-picture-2").color(t.text).fill(t.surface3).tooltip("Открепить (поверх других окон)").on_click(|_, _, cx| pop_out(cx)))
         })
         .when(c.phase != Phase::Ended, |d| {
-            d.child(IconButton::new("call-hangup", "phone").color(gpui_kit::white()).fill(t.danger).tooltip("Hang up").on_click(|_, _, cx| hang_up(cx)))
+            d.child(IconButton::new("call-hangup", "phone").color(gpui_kit::white()).fill(t.danger).tooltip("Завершить звонок").on_click(|_, _, cx| hang_up(cx)))
         })
 }
 
@@ -312,7 +312,7 @@ pub fn panel(thread: u64, pane_w: f32, in_popout: bool, window: &mut Window, cx:
             .justify_center()
             .gap_3()
             .on_mouse_down(gpui_kit::MouseButton::Right, move |e, _, cx| {
-                let label = if hide { "Show non-video participants" } else { "Hide non-video participants" };
+                let label = if hide { "Показать участников без видео" } else { "Скрыть участников без видео" };
                 crate::classic::shell::context_menu(cx, e.position, vec![crate::classic::ctxmenu::item(label, |cx| {
                     let c = cx.global_mut::<Call>();
                     c.hide_nonvideo = !c.hide_nonvideo;
@@ -359,13 +359,13 @@ pub fn strip(in_popout: bool, window: &mut Window, cx: &mut App) -> Option<AnyEl
     let t = theme(cx).clone();
     let (them, them_on, name, line, thread) = (c.user, c.any_speaking(), c.name.clone(), status(c), c.thread);
     let ignored = c.phase == Phase::Ignored;
-    let label = if ignored { "Sicnorped" } else if c.any_video() || c.camera_on { "Video connected" } else { "Voice connected" };
+    let label = if ignored { "Sicnorped" } else if c.any_video() || c.camera_on { "Видео подключено" } else { "Голос подключён" };
     // Sicnorped: still ringing on their side, so Join / Decline instead of call controls.
     let small = |id: &'static str, label: &'static str, fill: gpui_kit::Hsla, join: bool| {
         Pressable::new(id).radius(radius::MD).fill(fill).h(px(32.)).px(px(12.)).flex().items_center().justify_center().on_click(move |_, _, cx| answer(cx, join)).child(div().type_style(Type::CalloutStrong).text_color(gpui_kit::white()).child(label))
     };
     let actions = if ignored {
-        div().flex().flex_row().gap_2().child(small("strip-decline", "Decline", t.danger, false)).child(small("strip-join", "Join", t.success, true)).into_any_element()
+        div().flex().flex_row().gap_2().child(small("strip-decline", "Отклонить", t.danger, false)).child(small("strip-join", "Присоединиться", t.success, true)).into_any_element()
     } else {
         controls(cx).into_any_element()
     };
@@ -404,7 +404,7 @@ pub fn strip(in_popout: bool, window: &mut Window, cx: &mut App) -> Option<AnyEl
                     ),
                 )
                 // Back to the call's chat with the full panel (and video).
-                .when(thread.is_some() && !ignored, |d| d.child(IconButton::new("call-open", "square").color(t.text).fill(t.surface3).tooltip("Open call").on_click(|_, _, cx| open(cx)))),
+                .when(thread.is_some() && !ignored, |d| d.child(IconButton::new("call-open", "square").color(t.text).fill(t.surface3).tooltip("Открыть звонок").on_click(|_, _, cx| open(cx)))),
             )
             .child(actions)
             .into_any_element(),
@@ -452,10 +452,10 @@ pub fn ring_card(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
                             .flex()
                             .flex_row()
                             .gap_2()
-                            .child(button("call-decline", "Decline", t.danger, false))
+                            .child(button("call-decline", "Отклонить", t.danger, false))
                             // Sicnorp: stop the ring here without answering (they keep ringing).
                             .child(Pressable::new("call-sicnorp").radius(radius::LG).fill(sicnorp_color()).h(px(40.)).flex_1().flex().items_center().justify_center().on_click(|_, _, cx| ignore(cx)).child(div().type_style(Type::BodyStrong).text_color(gpui_kit::white()).child("Sicnorp")))
-                            .child(button("call-join", "Join", t.success, true)),
+                            .child(button("call-join", "Присоединиться", t.success, true)),
                     ),
             )
             .into_any_element(),

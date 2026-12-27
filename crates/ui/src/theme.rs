@@ -100,9 +100,9 @@ impl Pref {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Pref::System => "System",
-            Pref::Light => "Light",
-            Pref::Dark => "Dark",
+            Pref::System => "Системная",
+            Pref::Light => "Светлая",
+            Pref::Dark => "Тёмная",
         }
     }
     pub fn from_key(k: &str) -> Self {
@@ -138,11 +138,11 @@ impl Accent {
         match self {
             Accent::Windows => "Windows",
             Accent::Instagram => "Instagram",
-            Accent::Rose => "Rose",
-            Accent::Sunset => "Sunset",
-            Accent::Lime => "Lime",
-            Accent::Grape => "Grape",
-            Accent::Graphite => "Graphite",
+            Accent::Rose => "Роза",
+            Accent::Sunset => "Закат",
+            Accent::Lime => "Лайм",
+            Accent::Grape => "Виноград",
+            Accent::Graphite => "Графит",
         }
     }
     pub fn from_key(k: &str) -> Self {

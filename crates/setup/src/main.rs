@@ -33,7 +33,7 @@ const WEBVIEW2: &str = r"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F301
 fn main() {
     let result = if env::args().any(|a| a == "--uninstall") { uninstall() } else { install() };
     if let Err(e) = result {
-        message(&format!("Something went wrong:\n\n{e}"), MB_OK | MB_ICONERROR);
+        message(&format!("Что-то пошло не так:\n\n{e}"), MB_OK | MB_ICONERROR);
     }
 }
 
@@ -72,27 +72,27 @@ fn has_value(root: HKEY, key: &str, name: &str) -> bool {
 
 fn install() -> Result<(), String> {
     let dir = install_dir();
-    fs::create_dir_all(&dir).map_err(|e| format!("Couldn't create {}: {e}", dir.display()))?;
+    fs::create_dir_all(&dir).map_err(|e| format!("Не удалось создать папку {}: {e}", dir.display()))?;
     stop_running();
     let app = dir.join(EXE);
-    fs::write(&app, APP).map_err(|e| format!("Couldn't write {}: {e}", app.display()))?;
+    fs::write(&app, APP).map_err(|e| format!("Не удалось записать {}: {e}", app.display()))?;
     let uninstaller = dir.join("uninstall.exe");
     let me = env::current_exe().map_err(|e| e.to_string())?;
     if me != uninstaller {
-        fs::copy(&me, &uninstaller).map_err(|e| format!("Couldn't write the uninstaller: {e}"))?;
+        fs::copy(&me, &uninstaller).map_err(|e| format!("Не удалось записать деинсталлятор: {e}"))?;
     }
-    make_shortcut(&shortcut(), &app, &dir).map_err(|e| format!("Couldn't create the Start menu shortcut: {e}"))?;
-    register(&dir, &app, &uninstaller).map_err(|e| format!("Couldn't register with Windows: {e}"))?;
+    make_shortcut(&shortcut(), &app, &dir).map_err(|e| format!("Не удалось создать ярлык в меню «Пуск»: {e}"))?;
+    register(&dir, &app, &uninstaller).map_err(|e| format!("Не удалось зарегистрировать приложение в Windows: {e}"))?;
 
     // The app draws its login in WebView2, which Windows 11 ships but some Windows 10 installs lack.
     if !has_value(HKEY_LOCAL_MACHINE, WEBVIEW2, "pv") && !has_value(HKEY_CURRENT_USER, &WEBVIEW2.replace(r"WOW6432Node\", ""), "pv") {
         message(
-            "taqueria is installed, but it needs Microsoft's WebView2 Runtime, which this PC doesn't have yet.\n\nGet the \"Evergreen Bootstrapper\" from Microsoft's WebView2 page, run it, then open taqueria from the Start menu.",
+            "taqueria установлена, но ей нужен компонент WebView2 Runtime от Microsoft, которого на этом ПК пока нет.\n\nСкачай «Evergreen Bootstrapper» на странице WebView2 от Microsoft, запусти его, а затем открой taqueria из меню «Пуск».",
             MB_OK | MB_ICONINFORMATION,
         );
         return Ok(());
     }
-    Command::new(&app).current_dir(&dir).spawn().map_err(|e| format!("Installed, but couldn't start taqueria: {e}"))?;
+    Command::new(&app).current_dir(&dir).spawn().map_err(|e| format!("Установка завершена, но не удалось запустить taqueria: {e}"))?;
     Ok(())
 }
 
@@ -103,7 +103,7 @@ fn make_shortcut(lnk: &Path, target: &Path, dir: &Path) -> windows::core::Result
         link.SetPath(&HSTRING::from(target.as_os_str()))?;
         link.SetWorkingDirectory(&HSTRING::from(dir.as_os_str()))?;
         link.SetIconLocation(&HSTRING::from(target.as_os_str()), 0)?;
-        link.SetDescription(&HSTRING::from("Instagram for your PC"))?;
+        link.SetDescription(&HSTRING::from("Instagram для твоего ПК"))?;
         link.cast::<IPersistFile>()?.Save(&HSTRING::from(lnk.as_os_str()), true)
     }
 }
@@ -123,10 +123,10 @@ fn register(dir: &Path, app: &Path, uninstaller: &Path) -> windows::core::Result
 }
 
 fn uninstall() -> Result<(), String> {
-    if message("Uninstall taqueria?", MB_YESNO | MB_ICONQUESTION) != IDYES.0 {
+    if message("Удалить taqueria?", MB_YESNO | MB_ICONQUESTION) != IDYES.0 {
         return Ok(());
     }
-    let wipe = message("Also delete your sign-ins, settings and cache?\n\nChoose No to keep them for a reinstall.", MB_YESNO | MB_ICONQUESTION) == IDYES.0;
+    let wipe = message("Удалить также данные для входа, настройки и кэш?\n\nНажми «Нет», чтобы сохранить их для повторной установки.", MB_YESNO | MB_ICONQUESTION) == IDYES.0;
     stop_running();
     let _ = fs::remove_file(shortcut());
     unsafe {
@@ -146,7 +146,7 @@ fn uninstall() -> Result<(), String> {
         }
         let _ = fs::remove_dir_all(lumen);
     }
-    message("taqueria was uninstalled.", MB_OK | MB_ICONINFORMATION);
+    message("taqueria удалена.", MB_OK | MB_ICONINFORMATION);
     // This exe is still running from the folder: let cmd remove it once we've exited.
     // raw_arg: cmd /C has its own quoting rules.
     let _ = Command::new("cmd").raw_arg(format!("/C ping -n 3 127.0.0.1 >nul & rmdir /S /Q \"{}\"", dir.display())).creation_flags(CREATE_NO_WINDOW).spawn();

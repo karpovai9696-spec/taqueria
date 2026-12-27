@@ -125,18 +125,18 @@ pub fn capture() -> Option<u32> {
 /// What to call a key in the UI: "Mouse 4", "Caps Lock", "V".
 pub fn key_name(vk: u32) -> String {
     match vk {
-        0 => return "Off".into(),
-        2 => return "Right mouse button".into(),
-        4 => return "Middle mouse button".into(),
-        5 => return "Mouse 4".into(),
-        6 => return "Mouse 5".into(),
+        0 => return "Выкл.".into(),
+        2 => return "ПКМ".into(),
+        4 => return "СКМ".into(),
+        5 => return "Мышь 4".into(),
+        6 => return "Мышь 5".into(),
         _ => {}
     }
     unsafe {
         let scan = MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
         let mut buf = [0u16; 64];
         let n = GetKeyNameTextW((scan << 16) as i32, &mut buf);
-        if n > 0 { String::from_utf16_lossy(&buf[..n as usize]) } else { format!("Key {vk}") }
+        if n > 0 { String::from_utf16_lossy(&buf[..n as usize]) } else { format!("Клавиша {vk}") }
     }
 }
 
@@ -144,7 +144,7 @@ pub fn key_name(vk: u32) -> String {
 mod tests {
     #[test]
     fn mouse_buttons_have_names() {
-        assert_eq!(super::key_name(5), "Mouse 4");
-        assert_eq!(super::key_name(0), "Off");
+        assert_eq!(super::key_name(5), "Мышь 4");
+        assert_eq!(super::key_name(0), "Выкл.");
     }
 }

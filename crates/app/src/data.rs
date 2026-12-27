@@ -37,7 +37,7 @@ pub trait DataSource: Send + Sync + 'static {
     fn stories(&self) -> Vec<Story>;
     /// Calls. Start rings the other side.
     fn call_start(&self, _thread: &Thread, _video: bool) -> Result<(), String> {
-        Err("Calls need your Instagram account".into())
+        Err("Для звонков нужен аккаунт Instagram".into())
     }
     /// "mute", "unmute" or "end".
     fn call_cmd(&self, _cmd: &str) {}
@@ -362,7 +362,7 @@ impl CollectionKey {
         match self {
             CollectionKey::Hashtag(t) => format!("#{t}"),
             CollectionKey::Place { title, .. } => title.clone(),
-            CollectionKey::Liked | CollectionKey::Commented => "Your activity".into(),
+            CollectionKey::Liked | CollectionKey::Commented => "Твоя активность".into(),
         }
     }
 }
@@ -438,8 +438,8 @@ fn act_or_retry(
                 }
                 revert(cx);
                 match retry {
-                    Some(r) => crate::nav::toast_with(cx, format!("Couldn't {what}"), "Instagram didn't take it.", 3, "Retry", move |cx| r(cx)),
-                    None => crate::nav::toast(cx, format!("Couldn't {what}"), "Try again in a moment.", 3),
+                    Some(r) => crate::nav::toast_with(cx, format!("Не удалось {what}"), "Instagram не принял действие.", 3, "Повторить", move |cx| r(cx)),
+                    None => crate::nav::toast(cx, format!("Не удалось {what}"), "Попробуй ещё раз через минуту.", 3),
                 }
                 cx.refresh_windows();
             });
@@ -500,7 +500,7 @@ pub fn set_following_hint(cx: &mut App, user: u64, on: bool, private: bool) {
                         Some(b) => drop(o.requested.insert(user, b)),
                         None => drop(o.requested.remove(&user)),
                     }
-                    crate::nav::toast_with(cx, if on { "Couldn't follow" } else { "Couldn't unfollow" }, "Instagram didn't take it.", 3, "Retry", move |cx| set_following_hint(cx, user, on, private));
+                    crate::nav::toast_with(cx, if on { "Не удалось подписаться" } else { "Не удалось отписаться" }, "Instagram не принял действие.", 3, "Повторить", move |cx| set_following_hint(cx, user, on, private));
                 }
             }
             cx.refresh_windows();
@@ -518,14 +518,14 @@ pub fn set_reposted(cx: &mut App, post: &Post, on: bool) {
     let (id, p) = (post.id, post.clone());
     let before = overrides(cx).reposted.get(&id).copied();
     cx.global_mut::<Overrides>().reposted.insert(id, on);
-    crate::nav::toast(cx, if on { "Reposted" } else { "Repost removed" }, "", 0);
+    crate::nav::toast(cx, if on { "Репост опубликован" } else { "Репост удалён" }, "", 0);
     // The Reposts tab was cached when first opened.
     crate::nav::reload_profile(cx);
     cx.refresh_windows();
     let again = p.clone();
     act_or_retry(
         cx,
-        if on { "repost" } else { "remove the repost" },
+        if on { "сделать репост" } else { "убрать репост" },
         move |cx| match before {
             Some(b) => drop(cx.global_mut::<Overrides>().reposted.insert(id, b)),
             None => drop(cx.global_mut::<Overrides>().reposted.remove(&id)),
@@ -543,7 +543,7 @@ pub fn set_liked(cx: &mut App, post: &Post, on: bool) {
     let again = p.clone();
     act_or_retry(
         cx,
-        if on { "like" } else { "unlike" },
+        if on { "поставить лайк" } else { "убрать лайк" },
         move |cx| match before {
             Some(b) => drop(cx.global_mut::<Overrides>().liked.insert(id, b)),
             None => drop(cx.global_mut::<Overrides>().liked.remove(&id)),
@@ -561,7 +561,7 @@ pub fn set_saved(cx: &mut App, post: &Post, on: bool) {
     let again = p.clone();
     act_or_retry(
         cx,
-        if on { "save" } else { "unsave" },
+        if on { "сохранить" } else { "убрать из сохранённого" },
         move |cx| match before {
             Some(b) => drop(cx.global_mut::<Overrides>().saved.insert(id, b)),
             None => drop(cx.global_mut::<Overrides>().saved.remove(&id)),
@@ -733,7 +733,7 @@ pub fn answer_request(user: u64, approve: bool, cx: &mut App) {
             eprintln!("[action] follow request: {e}");
             let _ = cx.update(|cx| {
                 cx.default_global::<FollowRequests>().ids.insert(0, user);
-                crate::nav::toast(cx, if approve { "Couldn't confirm request" } else { "Couldn't delete request" }, "Try again in a moment.", 3);
+                crate::nav::toast(cx, if approve { "Не удалось подтвердить запрос" } else { "Не удалось удалить запрос" }, "Попробуй ещё раз через минуту.", 3);
                 cx.refresh_windows();
             });
         }

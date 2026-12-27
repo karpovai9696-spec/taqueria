@@ -529,7 +529,7 @@ impl Render for Toasts {
                 .when_some(t.action.clone(), |d, (label, act)| {
                     d.child(Button::new(("toast-act", key), label).ghost().size(28.).on_surface(i.overlay).on_click(move |_, w, cx| act(w, cx)))
                 })
-                .child(super::controls::IconButton::new(("toast-x", key), "x").size(28.).on_surface(i.overlay).tooltip("Dismiss").on_click(cx.listener(move |this, _, _, cx| this.dismiss(key, cx))))
+                .child(super::controls::IconButton::new(("toast-x", key), "x").size(28.).on_surface(i.overlay).tooltip("Закрыть").on_click(cx.listener(move |this, _, _, cx| this.dismiss(key, cx))))
         });
         let stack_h = self.list.iter().filter(|t| !t.leaving).map(|t| Self::height(t) + TOAST_GAP).sum::<f32>().max(1.);
         deferred(

@@ -64,7 +64,7 @@ pub struct PostView {
 
 impl PostView {
     pub fn new(post: Post, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Add a comment…"));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder("Добавить комментарий…"));
         let sub = cx.subscribe_in(&input, window, |this, input, ev: &InputEvent, window, cx| match ev {
             InputEvent::Change => {
                 this.typing = !input.read(cx).value().trim().is_empty();
@@ -261,7 +261,7 @@ impl PostView {
                         Err(e) => {
                             eprintln!("[action] comment: {e}");
                             list.remove(i);
-                            crate::classic::shell::toast(cx, "Couldn't post comment", "Try again in a moment.", 3);
+                            crate::classic::shell::toast(cx, "Не удалось отправить комментарий", "Попробуй ещё раз через минуту.", 3);
                         }
                     }
                 }
@@ -292,7 +292,7 @@ impl PostView {
                     } else {
                         v.hearts.insert(i);
                     }
-                    crate::classic::shell::toast(cx, "Couldn't like comment", "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, "Не удалось поставить лайк комментарию", "Попробуй ещё раз через минуту.", 3);
                     cx.notify();
                 })
                 .ok();
@@ -331,7 +331,7 @@ impl PostView {
                         Some(l) => l.insert(i.min(l.len()), removed),
                         None => v.mine.push(removed),
                     }
-                    crate::classic::shell::toast(cx, "Couldn't delete comment", "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, "Не удалось удалить комментарий", "Попробуй ещё раз через минуту.", 3);
                     cx.notify();
                 })
                 .ok();
@@ -355,7 +355,7 @@ impl PostView {
                 crate::classic::data::refresh_users(cx);
                 if rows.is_empty() {
                     v.replies.remove(&i);
-                    crate::classic::shell::toast(cx, "Couldn't load replies", "Try again in a moment.", 3);
+                    crate::classic::shell::toast(cx, "Не удалось загрузить ответы", "Попробуй ещё раз через минуту.", 3);
                 } else if let Some(slot) = v.replies.get_mut(&i) {
                     *slot = Some(rows);
                 }
@@ -392,7 +392,7 @@ impl PostView {
                             .flex_row()
                             .gap_3()
                             .child(meta(mock::relative_time(c.at)))
-                            .when(c.likes > 0, |d| d.child(meta(format!("{} {}", grouped(c.likes), if c.likes == 1 { "like" } else { "likes" })))),
+                            .when(c.likes > 0, |d| d.child(meta(format!("Нравится: {}", grouped(c.likes))))),
                     ),
             )
             .into_any_element()
@@ -428,22 +428,22 @@ impl PostView {
                             .flex_row()
                             .gap_3()
                             .child(meta(mock::relative_time(c.at)))
-                            .when(likes > 0, |d| d.child(meta(format!("{} {}", grouped(likes), if likes == 1 { "like" } else { "likes" }))))
-                            .child(meta("Reply".into()).font_weight(FontWeight::SEMIBOLD).id(ElementId::NamedInteger("pv-c-reply".into(), i as u64)).cursor_pointer().on_click({
+                            .when(likes > 0, |d| d.child(meta(format!("Нравится: {}", grouped(likes)))))
+                            .child(meta("Ответить".into()).font_weight(FontWeight::SEMIBOLD).id(ElementId::NamedInteger("pv-c-reply".into(), i as u64)).cursor_pointer().on_click({
                                 let c = c.clone();
                                 cx.listener(move |this, _, window, cx| this.start_reply(i, &c, window, cx))
                             }))
                             .when(c.user == 0 && !c.key.is_empty(), |d| {
                                 let c = c.clone();
-                                d.child(meta("Delete".into()).id(ElementId::NamedInteger("pv-c-del".into(), i as u64)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.delete_comment(i, c.clone(), cx))))
+                                d.child(meta("Удалить".into()).id(ElementId::NamedInteger("pv-c-del".into(), i as u64)).cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.delete_comment(i, c.clone(), cx))))
                             }),
                     )
                         .when(c.replies > 0 && !c.key.is_empty(), |d| {
                         let open = self.replies.get(&i);
                         let label = match open {
-                            None => format!("View replies ({})", c.replies),
-                            Some(None) => format!("View replies ({})", c.replies),
-                            Some(Some(_)) => "Hide replies".to_owned(),
+                            None => format!("Показать ответы ({})", c.replies),
+                            Some(None) => format!("Показать ответы ({})", c.replies),
+                            Some(Some(_)) => "Скрыть ответы".to_owned(),
                         };
                         let rows: Vec<AnyElement> = match open {
                             Some(Some(list)) => list.iter().enumerate().map(|(j, r)| self.reply_row(i, j, r, window, cx)).collect(),
@@ -552,7 +552,7 @@ impl Render for PostView {
                 d.child(div().type_style(Type::Body).text_color(t.text_secondary).child("•")).child(follow_toggle("pv-follow", p.user, false, true, false, cx))
             })
             .child(div().flex_1())
-            .child(IconButton::new("pv-more", "ellipsis").side(22.).color(t.text).tooltip("More options").on_click({
+            .child(IconButton::new("pv-more", "ellipsis").side(22.).color(t.text).tooltip("Ещё").on_click({
                 let post = p.clone();
                 cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Options(post.clone()), window, cx))
             }));
@@ -607,7 +607,7 @@ impl Render for PostView {
                     }),
                     cx,
                 ),
-                None => ui::empty_state("message-circle", "No comments yet", "Start the conversation.", None, cx),
+                None => ui::empty_state("message-circle", "Комментариев пока нет", "Начни разговор.", None, cx),
             },
             Some(list) => {
                 let rows = div().flex().flex_col().children(list.iter().enumerate().map(|(i, c)| self.comment_row(i, c, window, cx)));
@@ -631,20 +631,20 @@ impl Render for PostView {
                         IconButton::new("pv-like", if liked { "heart-fill" } else { "heart" })
                             .side(24. * like_scale)
                             .color(if liked { t.heart } else { t.text })
-                            .tooltip(if liked { "Unlike" } else { "Like" })
+                            .tooltip(if liked { "Убрать «Нравится»" } else { "Нравится" })
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_like(false, cx))),
                     )
-                    .child(action("pv-comment", "message-circle", t.text).tooltip("Comment").on_click(cx.listener(|this, _, window, cx| this.input.update(cx, |s, cx| s.focus(window, cx)))))
+                    .child(action("pv-comment", "message-circle", t.text).tooltip("Комментировать").on_click(cx.listener(|this, _, window, cx| this.input.update(cx, |s, cx| s.focus(window, cx)))))
                     .child({
                         let (post, on) = (self.post.clone(), crate::classic::data::is_reposted(cx, self.post.id));
-                        action("pv-repost", "repeat-2", if on { t.accent } else { t.text }).tooltip("Repost").on_click(move |_, _, cx| crate::classic::data::set_reposted(cx, &post, !on))
+                        action("pv-repost", "repeat-2", if on { t.accent } else { t.text }).tooltip("Репост").on_click(move |_, _, cx| crate::classic::data::set_reposted(cx, &post, !on))
                     })
                     .child({
                         let post = self.post.clone();
-                        action("pv-share", "send", t.text).tooltip("Share").on_click(cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Share(post.clone()), window, cx)))
+                        action("pv-share", "send", t.text).tooltip("Поделиться").on_click(cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Share(post.clone()), window, cx)))
                     })
                     .child(div().flex_1())
-                    .child(action("pv-save", if saved { "bookmark-fill" } else { "bookmark" }, t.text).tooltip(if saved { "Remove from saved" } else { "Save" }).on_click({
+                    .child(action("pv-save", if saved { "bookmark-fill" } else { "bookmark" }, t.text).tooltip(if saved { "Убрать из сохранённого" } else { "Сохранить" }).on_click({
                         let post = p.clone();
                         move |_, _, cx| crate::classic::widgets::toggle_saved(cx, &post)
                     })),
@@ -665,7 +665,7 @@ impl Render for PostView {
                                 .type_style(Type::Body)
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(t.text)
-                                .child(format!("{} {}", grouped(likes as u64), if likes == 1 { "like" } else { "likes" }))
+                                .child(format!("Нравится: {}", grouped(likes as u64)))
                                 .on_click(cx.listener(move |this, _, window, cx| this.open_sheet(SheetKind::Likers(post.clone()), window, cx))),
                         )
                     })
@@ -691,7 +691,7 @@ impl Render for PostView {
                             .text_color(t.accent)
                             .opacity(if self.typing { 1.0 } else { 0.3 })
                             .when(self.typing, |d| d.cursor_pointer().on_click(cx.listener(|this, _, window, cx| this.send_comment(window, cx))))
-                            .child("Post"),
+                            .child("Опубликовать"),
                     ),
             );
 
@@ -733,7 +733,7 @@ impl Render for PostView {
                     .right(px(24.))
                     .opacity(a.clamp(0., 1.))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(ui::ink::IconButton::new("pv-close-btn", "x").size(40.).round().on_surface(ui::ink::ink().overlay).tooltip("Close").on_click(cx.listener(|this, _, _, cx| this.close(cx))))
+                    .child(ui::ink::IconButton::new("pv-close-btn", "x").size(40.).round().on_surface(ui::ink::ink().overlay).tooltip("Закрыть").on_click(cx.listener(|this, _, _, cx| this.close(cx))))
                     .into_any_element()
             } else {
                 div()

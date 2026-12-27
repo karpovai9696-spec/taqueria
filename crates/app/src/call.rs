@@ -124,7 +124,7 @@ impl Call {
         if one {
             return (self.user, self.name.clone());
         }
-        let name = if p.name.is_empty() { "Participant".into() } else { p.name.clone() };
+        let name = if p.name.is_empty() { "Участник".into() } else { p.name.clone() };
         (p.user, name)
     }
 }
@@ -291,7 +291,7 @@ fn apply(e: CallEvent, cx: &mut App) {
                 .detach();
             }
             if let Some(e) = error {
-                crate::nav::toast(cx, "Couldn't share your screen", e, 3);
+                crate::nav::toast(cx, "Не удалось показать экран", e, 3);
             }
         }
     }
@@ -489,13 +489,13 @@ pub fn join(cx: &mut App, thread: &Thread) {
 
 fn begin(cx: &mut App, thread: &Thread, join: bool) {
     if is_active(cx) {
-        return crate::nav::toast(cx, "You're already in a call", "Hang up first.", 2);
+        return crate::nav::toast(cx, "Ты уже в звонке", "Сначала заверши текущий звонок.", 2);
     }
     // A call's start-up (Instagram's call page, camera) is the biggest memory jump: make room first.
     crate::budget::trim(cx, "call starting");
     let data = cx.global::<Data>().0.clone();
     if let Err(e) = data.call_start(thread, false) {
-        return crate::nav::toast(cx, if join { "Couldn't join the call" } else { "Couldn't start the call" }, e, 3);
+        return crate::nav::toast(cx, if join { "Не удалось присоединиться к звонку" } else { "Не удалось начать звонок" }, e, 3);
     }
     let name = thread.title.clone().unwrap_or_else(|| user(cx, thread.user).username.to_string());
     let c = cx.global_mut::<Call>();
@@ -510,7 +510,7 @@ fn begin(cx: &mut App, thread: &Thread, join: bool) {
             let c = cx.global::<Call>();
             if c.thread == Some(id) && c.phase == phase {
                 hang_up(cx);
-                crate::nav::toast(cx, if join { "Couldn't join the call" } else { "No answer" }, "", 2);
+                crate::nav::toast(cx, if join { "Не удалось присоединиться к звонку" } else { "Нет ответа" }, "", 2);
             }
         });
     })
@@ -569,16 +569,16 @@ pub fn toggle_mute(cx: &mut App) {
 
 pub(crate) fn status(c: &Call) -> String {
     match c.phase {
-        Phase::Incoming if c.incoming_video => "Incoming video call…".into(),
-        Phase::Incoming => "Incoming audio call…".into(),
-        Phase::Ignored => "Still ringing".into(),
-        Phase::Outgoing => "Calling…".into(),
-        Phase::Connecting => "Connecting…".into(),
+        Phase::Incoming if c.incoming_video => "Входящий видеозвонок…".into(),
+        Phase::Incoming => "Входящий аудиозвонок…".into(),
+        Phase::Ignored => "Всё ещё звонит".into(),
+        Phase::Outgoing => "Звоню…".into(),
+        Phase::Connecting => "Соединяюсь…".into(),
         Phase::Connected => {
             let s = c.since.map_or(0, |t| t.elapsed().as_secs());
             format!("{}:{:02}", s / 60, s % 60)
         }
-        Phase::Ended => "Call ended".into(),
+        Phase::Ended => "Звонок завершён".into(),
         Phase::Idle => String::new(),
     }
 }

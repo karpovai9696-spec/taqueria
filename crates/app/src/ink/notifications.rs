@@ -75,10 +75,10 @@ pub fn view(window: &mut Window, cx: &mut App) -> AnyElement {
                     .px(px(24.))
                     .pt(px(64.))
                     .child(glyph(if why.is_some() { "triangle-alert" } else { "bell" }, 28.).text_color(i.text3))
-                    .child(div().ink(T::Lg).text_color(i.text).child(if why.is_some() { "Couldn't load notifications" } else { "No notifications yet" }))
-                    .child(div().ink(T::Body).text_color(i.text2).text_center().child(why.clone().unwrap_or_else(|| "Likes, comments and new followers show up here.".into())))
+                    .child(div().ink(T::Lg).text_color(i.text).child(if why.is_some() { "Не удалось загрузить уведомления" } else { "Уведомлений пока нет" }))
+                    .child(div().ink(T::Body).text_color(i.text2).text_center().child(why.clone().unwrap_or_else(|| "Отметки «Нравится», комментарии и новые подписчики появятся здесь.".into())))
                     .when(why.is_some(), |d| {
-                        d.child(Button::new("ntf-retry", "Try again").on_click(|_, _, cx| {
+                        d.child(Button::new("ntf-retry", "Повторить").on_click(|_, _, cx| {
                             cx.remove_global::<Notifications>();
                             cx.refresh_windows();
                         }))
@@ -88,11 +88,11 @@ pub fn view(window: &mut Window, cx: &mut App) -> AnyElement {
     }
     let now = mock::now();
     let bucket = |at: i64| match now - at {
-        d if d < 86_400 => "Today",
-        d if d < 2 * 86_400 => "Yesterday",
-        d if d < 7 * 86_400 => "This week",
-        d if d < 30 * 86_400 => "This month",
-        _ => "Earlier",
+        d if d < 86_400 => "Сегодня",
+        d if d < 2 * 86_400 => "Вчера",
+        d if d < 7 * 86_400 => "На этой неделе",
+        d if d < 30 * 86_400 => "В этом месяце",
+        _ => "Ранее",
     };
     let mut current = "";
     for (ix, a) in items.iter().enumerate() {
@@ -123,7 +123,7 @@ fn notification(ix: usize, a: &ActivityItem, window: &mut Window, cx: &mut App) 
         (Some(loaded), _) => {
             let (uid, following) = (a.user, crate::data::is_following(cx, a.user, loaded));
             Some(
-                Button::new(ElementId::NamedInteger("ntf-follow".into(), ix as u64), if following { "Following" } else { "Follow Back" })
+                Button::new(ElementId::NamedInteger("ntf-follow".into(), ix as u64), if following { "Ты подписан" } else { "Подписаться в ответ" })
                     .size(28.)
                     .kind(if following { Kind::Secondary } else { Kind::Primary })
                     .on_click(move |_, _, cx| {
@@ -167,7 +167,7 @@ fn requests(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     motion::drive(window, moving);
     let first = user(cx, ids[0]).clone();
     let others = ids.len() - 1;
-    let summary = if others == 0 { first.username.to_string() } else { format!("{} + {others} other{}", first.username, if others == 1 { "" } else { "s" }) };
+    let summary = if others == 0 { first.username.to_string() } else { format!("{} и ещё {others}", first.username) };
     let head = row_shell("ntf-req".into(), window, cx)
         .on_click(|_, _, cx| {
             let r = cx.global_mut::<FollowRequests>();
@@ -175,7 +175,7 @@ fn requests(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
             cx.refresh_windows();
         })
         .child(face(ids[0], window, cx))
-        .child(div().flex_1().min_w_0().flex().flex_col().child(div().ink(T::BodyStrong).text_color(i.text).child("Follow requests")).child(div().ink(T::Body).text_color(i.text2).truncate().child(summary)))
+        .child(div().flex_1().min_w_0().flex().flex_col().child(div().ink(T::BodyStrong).text_color(i.text).child("Запросы на подписку")).child(div().ink(T::Body).text_color(i.text2).truncate().child(summary)))
         .child(div().flex().items_center().gap(px(8.)).child(ui::ink::count_pill(ids.len() as u32, false)).child(glyph(if open { "chevron-down" } else { "chevron-right" }, 16.).text_color(i.text3)));
     let rows: Vec<AnyElement> = ids
         .iter()
@@ -190,8 +190,8 @@ fn requests(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
                 .gap(px(12.))
                 .child(profile_face(("ntf-req-face", id), id, window, cx))
                 .child(div().flex_1().min_w_0().flex().flex_col().child(div().ink(T::BodyStrong).text_color(i.text).truncate().child(u.username.clone())).child(div().ink(T::Body).text_color(i.text2).truncate().child(u.name.clone())))
-                .child(Button::new(ElementId::NamedInteger("req-confirm".into(), id), "Confirm").size(28.).primary().on_click(move |_, _, cx| crate::data::answer_request(id, true, cx)))
-                .child(Button::new(ElementId::NamedInteger("req-delete".into(), id), "Delete").size(28.).on_click(move |_, _, cx| crate::data::answer_request(id, false, cx)))
+                .child(Button::new(ElementId::NamedInteger("req-confirm".into(), id), "Подтвердить").size(28.).primary().on_click(move |_, _, cx| crate::data::answer_request(id, true, cx)))
+                .child(Button::new(ElementId::NamedInteger("req-delete".into(), id), "Удалить").size(28.).on_click(move |_, _, cx| crate::data::answer_request(id, false, cx)))
                 .into_any_element()
         })
         .collect();
