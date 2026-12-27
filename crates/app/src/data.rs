@@ -33,6 +33,11 @@ pub trait DataSource: Send + Sync + 'static {
     /// The first screen is up: let the hidden realtime page boot now. It's deferred at startup so
     /// the feed and its images get the connection first.
     fn warm_realtime(&self) {}
+    /// The posts returned by `feed()` came from this launch's disk cache (shown instantly, with
+    /// their images from the image cache); the feed view should refresh quietly right away.
+    fn feed_is_cached(&self) -> bool {
+        false
+    }
     /// The first inbox page as saved at the last launch.
     fn cached_threads(&self) -> Vec<Thread> {
         Vec::new()

@@ -210,6 +210,12 @@ impl FeedView {
                     cx.notify();
                 })
                 .is_ok();
+            // Posts restored from the last launch's disk cache are on screen already: refresh quietly
+            // right away; the fresh page and the story tray swap in as they land.
+            if shown && data.feed_is_cached() {
+                this.update(cx, |v, cx| v.refresh(cx)).ok();
+                return;
+            }
             // The hidden realtime inbox page is Instagram's whole web app: give the feed's first images
             // a head start, then boot it. The net layer's fallback timer covers screens that never ask.
             if shown && !eager_rt {
@@ -369,7 +375,10 @@ impl FeedView {
         }
         self.refresh_t0 = std::time::Instant::now();
         let data = cx.global::<Data>().0.clone();
+        let eager_rt = std::env::var_os("TAQUERIA_RT_EAGER").is_some();
         self.refreshing = Some(cx.spawn(async move |this, cx| {
+            // All three start together and each shows as it lands, so fresh posts don't wait for the
+            // story tray (a tray request plus one request per person in live mode).
             let posts = cx.background_spawn({
                 let data = data.clone();
                 async move { data.feed() }
@@ -378,24 +387,57 @@ impl FeedView {
                 let data = data.clone();
                 async move { data.stories() }
             });
-            let suggested = cx.background_spawn(async move { data.suggested(5) });
-            let (posts, stories, suggested) = (posts.await, stories.await, suggested.await);
+            let suggested = cx.background_spawn({
+                let data = data.clone();
+                async move { data.suggested(5) }
+            });
+            let posts = posts.await;
+            let applied = this
+                .update(cx, |v, cx| {
+                    crate::classic::data::refresh_users(cx);
+                    // An empty answer is a failed fetch: keep what's on screen.
+                    if !posts.is_empty() {
+                        v.paging = None;
+                        v.exhausted = false;
+                        v.cur = None;
+                        v.nav = None;
+                        v.list.reset(posts.len() + 2);
+                        v.measured.set(0);
+                        v.posts = posts;
+                        v.list.remeasure();
+                        eprintln!("[perf] fresh posts on screen at {:.2}s ({} posts)", net::since_start(), v.posts.len());
+                        cx.notify();
+                    }
+                })
+                .is_ok();
+            // The hidden realtime page boots once the fresh page (and its first images) had a head start.
+            if applied && !eager_rt {
+                let warm = data.clone();
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(std::time::Duration::from_millis(2500)).await;
+                    warm.warm_realtime();
+                })
+                .detach();
+            }
+            let stories = stories.await;
             this.update(cx, |v, cx| {
                 crate::classic::data::refresh_users(cx);
-                // An empty answer is a failed fetch: keep what's on screen.
-                if !posts.is_empty() {
-                    v.paging = None;
-                    v.exhausted = false;
-                    v.cur = None;
-                    v.nav = None;
-                    v.list.reset(posts.len() + 2);
-                    v.measured.set(0);
-                    v.posts = posts;
-                    v.stories = std::sync::Arc::new(stories);
-                    cx.set_global(StoryTray(v.stories.clone()));
-                    v.suggested = suggested;
-                    v.list.remeasure();
+                v.stories = std::sync::Arc::new(stories);
+                cx.set_global(StoryTray(v.stories.clone()));
+                if !v.stories_loaded {
+                    v.stories_loaded = true;
+                    // The tray row changes height (placeholder to tray, or to the thin gap when empty).
+                    if v.loaded {
+                        v.list.splice(0..1, 1);
+                    }
                 }
+                cx.notify();
+            })
+            .ok();
+            let suggested = suggested.await;
+            this.update(cx, |v, cx| {
+                crate::classic::data::refresh_users(cx);
+                v.suggested = suggested;
                 v.refreshing = None;
                 cx.notify();
             })

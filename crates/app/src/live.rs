@@ -8,7 +8,10 @@
 use std::{
     collections::HashMap,
     hash::{Hash, Hasher},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use mock::{Aspect, Message, MessageBody, Post, Story, Thread, User};
@@ -113,6 +116,10 @@ impl Registry {
 pub struct InstagramDataSource {
     client: Arc<Client>,
     reg: Mutex<Registry>,
+    /// The startup `feed()` may answer from the disk cache once; this is consumed by that call.
+    cache_armed: AtomicBool,
+    /// The last `feed()` answer came from that cache.
+    feed_from_cache: AtomicBool,
 }
 
 impl InstagramDataSource {
@@ -120,7 +127,7 @@ impl InstagramDataSource {
         let mut reg = Registry::default();
         // Index 0 is always the viewer; the real username fills in once tokens load.
         reg.user("you", "Ты", "");
-        InstagramDataSource { client, reg: Mutex::new(reg) }
+        InstagramDataSource { client, reg: Mutex::new(reg), cache_armed: AtomicBool::new(true), feed_from_cache: AtomicBool::new(false) }
     }
 
     fn me(&self) {
@@ -436,6 +443,10 @@ impl InstagramDataSource {
 
     fn feed_page(&self, cursor: Option<&str>) -> Result<Vec<Post>, String> {
         let raw = self.client.feed_raw(cursor)?;
+        // Keep the first page for the next launch: it shows at once, then refreshes quietly.
+        if cursor.is_none() {
+            save_cache("feed", &raw);
+        }
         let page = api::parse_feed(&raw);
         self.reg.lock().unwrap().feed_cursor = page.next_cursor.clone();
         let posts: Vec<Post> = page.items.iter().filter_map(|p| self.post(p)).collect();
@@ -484,6 +495,28 @@ impl InstagramDataSource {
             }
         }
     }
+
+    /// The first page saved by the last launch, if it isn't stale: shown at once (its images are
+    /// still in the disk image cache), then the feed view refreshes quietly.
+    fn cached_feed(&self) -> Option<Vec<Post>> {
+        let path = cache_path(&crate::settings::account(), "feed")?;
+        let age = std::fs::metadata(&path).and_then(|m| m.modified()).ok().and_then(|t| std::time::SystemTime::now().duration_since(t).ok())?;
+        if age > std::time::Duration::from_secs(24 * 3600) {
+            return None;
+        }
+        let raw = load_cache("feed")?;
+        let page = api::parse_feed(&raw);
+        let posts: Vec<Post> = page.items.iter().filter_map(|p| self.post(p)).collect();
+        if posts.is_empty() {
+            return None;
+        }
+        let mut reg = self.reg.lock().unwrap();
+        reg.feed_cursor = page.next_cursor.clone();
+        reg.feed_recs = None;
+        reg.feed_seen.clear();
+        let posts = calm(posts);
+        Some(posts.into_iter().filter(|p| reg.feed_seen.insert(p.id)).collect())
+    }
 }
 
 impl DataSource for InstagramDataSource {
@@ -493,6 +526,10 @@ impl DataSource for InstagramDataSource {
 
     fn warm_realtime(&self) {
         net::kick_realtime_now();
+    }
+
+    fn feed_is_cached(&self) -> bool {
+        self.feed_from_cache.load(Ordering::SeqCst)
     }
 
     fn log_in(&self) {
@@ -676,6 +713,16 @@ impl DataSource for InstagramDataSource {
     fn feed(&self) -> Vec<Post> {
         self.me();
         let t0 = std::time::Instant::now();
+        // First call this launch: last run's first page (with its images from the disk cache) on
+        // screen at once; the feed view then refreshes quietly. `TAQUERIA_NO_FEED_CACHE=1` turns it off.
+        if self.cache_armed.swap(false, Ordering::SeqCst) && std::env::var_os("TAQUERIA_NO_FEED_CACHE").is_none() {
+            if let Some(posts) = self.cached_feed() {
+                self.feed_from_cache.store(true, Ordering::SeqCst);
+                eprintln!("[perf] feed from cache: {} posts at {:.2}s", posts.len(), net::since_start());
+                return posts;
+            }
+        }
+        self.feed_from_cache.store(false, Ordering::SeqCst);
         // One page up front so the first posts show as soon as it lands; the feed's paging row
         // asks `feed_more` for the next page from the stored cursor as you scroll.
         {
