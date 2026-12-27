@@ -214,7 +214,7 @@ impl FeedView {
             // a head start, then boot it. The net layer's fallback timer covers screens that never ask.
             if shown && !eager_rt {
                 let warm = data.clone();
-                cx.spawn(async move |_, cx| {
+                cx.spawn(async move |cx| {
                     cx.background_executor().timer(std::time::Duration::from_millis(2500)).await;
                     eprintln!("[perf] warming realtime at {:.2}s", net::since_start());
                     warm.warm_realtime();
