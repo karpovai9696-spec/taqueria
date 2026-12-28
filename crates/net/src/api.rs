@@ -1313,12 +1313,37 @@ impl Client {
         if media_pk.is_empty() || !media_pk.bytes().all(|b| b.is_ascii_digit()) {
             return Err("Неверный ID истории".into());
         }
-        let mut body = String::from("include_blacklist_sample=true");
+        let t = self.tokens()?;
+        let jazoest = t.jazoest();
+        let mut fields: Vec<(&str, &str)> = vec![
+            ("__a", "1"),
+            ("__user", "0"),
+            ("av", t.actor_id.as_str()),
+            ("fb_dtsg", t.fb_dtsg.as_str()),
+            ("jazoest", jazoest.as_str()),
+            ("lsd", t.lsd.as_str()),
+            ("include_blacklist_sample", "true"),
+        ];
         if let Some(m) = max_id.filter(|m| !m.is_empty()) {
-            body.push_str("&max_id=");
-            body.push_str(&url_component(m));
+            fields.push(("max_id", m));
         }
-        let v = self.rest_post(&format!("/api/v1/media/{media_pk}/list_reel_media_viewer/"), body)?;
+        let body = form(&fields);
+        let path = format!("/api/v1/media/{media_pk}/list_reel_media_viewer/");
+        let headers = [
+            ("x-ig-app-id", IG_APP_ID),
+            ("x-fb-lsd", t.lsd.as_str()),
+            ("x-asbd-id", ASBD_ID),
+            ("content-type", "application/x-www-form-urlencoded"),
+        ];
+        let r = recv(self.net.request(crate::Method::Post, &path, Some(body), &headers))?;
+        if r.status != 200 {
+            return Err(format!("{path}: HTTP {}", r.status));
+        }
+        let text = r.body.trim_start_matches("for (;;);");
+        let v: Value = serde_json::from_str(text).map_err(|_| format!("{path}: ответ не в формате JSON: {:?}", r.body.chars().take(120).collect::<String>()))?;
+        if v["status"].as_str() == Some("fail") {
+            return Err(v["message"].as_str().unwrap_or("Instagram отказал").to_owned());
+        }
         let viewers = v["viewers"]
             .as_array()
             .into_iter()
