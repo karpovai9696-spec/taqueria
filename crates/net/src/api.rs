@@ -1307,16 +1307,43 @@ impl Client {
     }
 
     /// Who viewed one of your active story frames (`media_pk` = the frame's `pk`).
-    /// Instagram's web app calls `POST /api/v1/media/{media_id}/list_reel_media_viewer/` with
-    /// `include_blacklist_sample=true`, then pages with `max_id` = `next_max_id`.
+    /// The web's `PolarisStoryAPIActions.fetchReelsViewers` posts to
+    /// `/api/v1/media/{media_id}/list_reel_media_viewer/` with `include_blacklist_sample` and
+    /// pages with `max_id` = `next_max_id`. Instagram's REST layer is picky about the request
+    /// shape, so try the web form, JSON and a GET fallback; report every failure if none parses.
     pub fn story_viewers(&self, media_pk: &str, max_id: Option<&str>) -> Result<(Vec<UserRef>, Option<String>), String> {
         if media_pk.is_empty() || !media_pk.bytes().all(|b| b.is_ascii_digit()) {
             return Err("Неверный ID истории".into());
         }
         let t = self.tokens()?;
         let jazoest = t.jazoest();
+        let path = format!("/api/v1/media/{media_pk}/list_reel_media_viewer/");
+        let mut errors: Vec<String> = Vec::new();
+        let parse = |r: &crate::Response, how: &str| -> Result<(Vec<UserRef>, Option<String>), String> {
+            if r.status != 200 {
+                return Err(format!("{how}: HTTP {} ({:?})", r.status, r.body.chars().take(80).collect::<String>()));
+            }
+            let text = r.body.trim_start().trim_start_matches("for (;;);");
+            if text.is_empty() {
+                return Err(format!("{how}: пустой ответ (200)"));
+            }
+            let v: Value = serde_json::from_str(text).map_err(|_| format!("{how}: не JSON: {:?}", r.body.chars().take(200).collect::<String>()))?;
+            if v["status"].as_str() == Some("fail") {
+                return Err(v["message"].as_str().unwrap_or("Instagram отказал").to_owned());
+            }
+            let Some(list) = v["viewers"].as_array() else {
+                let keys: Vec<String> = v.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
+                return Err(format!("{how}: нет viewers, ключи: {keys:?}"));
+            };
+            let viewers: Vec<UserRef> = list.iter().filter_map(|x| parse_user(&x["user"]).or_else(|| parse_user(x))).collect();
+            let next = v["next_max_id"].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
+            Ok((viewers, next))
+        };
+
+        // 1. The web app's form POST (qwest) with the session tokens and comet markers.
         let mut fields: Vec<(&str, &str)> = vec![
             ("__a", "1"),
+            ("__comet_req", "7"),
             ("__user", "0"),
             ("av", t.actor_id.as_str()),
             ("fb_dtsg", t.fb_dtsg.as_str()),
@@ -1327,31 +1354,57 @@ impl Client {
         if let Some(m) = max_id.filter(|m| !m.is_empty()) {
             fields.push(("max_id", m));
         }
-        let body = form(&fields);
-        let path = format!("/api/v1/media/{media_pk}/list_reel_media_viewer/");
-        let headers = [
+        let mut headers: Vec<(&str, &str)> = vec![
             ("x-ig-app-id", IG_APP_ID),
             ("x-fb-lsd", t.lsd.as_str()),
             ("x-asbd-id", ASBD_ID),
+            ("x-ig-www-claim", "0"),
             ("content-type", "application/x-www-form-urlencoded"),
         ];
-        let r = recv(self.net.request(crate::Method::Post, &path, Some(body), &headers))?;
-        if r.status != 200 {
-            return Err(format!("{path}: HTTP {}", r.status));
+        if let Some(d) = t.device_id.as_deref().filter(|d| !d.is_empty()) {
+            headers.push(("x-ig-device-id", d));
         }
-        let text = r.body.trim_start_matches("for (;;);");
-        let v: Value = serde_json::from_str(text).map_err(|_| format!("{path}: ответ не в формате JSON: {:?}", r.body.chars().take(120).collect::<String>()))?;
-        if v["status"].as_str() == Some("fail") {
-            return Err(v["message"].as_str().unwrap_or("Instagram отказал").to_owned());
+        match recv(self.net.request(crate::Method::Post, &path, Some(form(&fields)), &headers)) {
+            Ok(r) => match parse(&r, "POST form") {
+                Ok(x) => return Ok(x),
+                Err(e) => errors.push(e),
+            },
+            Err(e) => errors.push(format!("POST form: {e}")),
         }
-        let viewers = v["viewers"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|x| parse_user(&x["user"]).or_else(|| parse_user(x)))
-            .collect();
-        let next = v["next_max_id"].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
-        Ok((viewers, next))
+
+        // 2. JSON POST (some builds parse a JSON body instead of a form).
+        let mut json_body = serde_json::Map::new();
+        json_body.insert("include_blacklist_sample".into(), Value::Bool(true));
+        if let Some(m) = max_id.filter(|m| !m.is_empty()) {
+            json_body.insert("max_id".into(), Value::String(m.to_owned()));
+        }
+        let mut json_headers = headers.clone();
+        for h in &mut json_headers {
+            if h.0 == "content-type" {
+                h.1 = "application/json";
+            }
+        }
+        match recv(self.net.request(crate::Method::Post, &path, Some(Value::Object(json_body).to_string()), &json_headers)) {
+            Ok(r) => match parse(&r, "POST json") {
+                Ok(x) => return Ok(x),
+                Err(e) => errors.push(e),
+            },
+            Err(e) => errors.push(format!("POST json: {e}")),
+        }
+
+        // 3. Older builds served this endpoint as a GET with query parameters.
+        let query = match max_id.filter(|m| !m.is_empty()) {
+            Some(m) => format!("?include_blacklist_sample=true&max_id={}", url_component(m)),
+            None => "?include_blacklist_sample=true".to_owned(),
+        };
+        match recv(self.net.api_get(&format!("{path}{query}"))) {
+            Ok(r) => match parse(&r, "GET") {
+                Ok(x) => return Ok(x),
+                Err(e) => errors.push(e),
+            },
+            Err(e) => errors.push(format!("GET: {e}")),
+        }
+        Err(errors.join(" | "))
     }
 
     /// A person's current note, if they have one (text, or "♫ title · artist" for a music note).

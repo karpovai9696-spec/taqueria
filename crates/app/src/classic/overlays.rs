@@ -893,7 +893,7 @@ impl Render for StoryViewer {
                     .gap_2()
                     .child(icon("triangle-alert", 24., dim(0.6)))
                     .child(div().type_style(Type::Body).text_color(white).child("Не удалось загрузить просмотры"))
-                    .child(div().type_style(Type::Caption).text_color(dim(0.55)).child(err.clone()))
+                    .child(div().px_2().type_style(Type::Caption).text_color(dim(0.55)).line_clamp(6).child(err.clone()))
                     .into_any_element()
             } else if self.viewers_loading && self.viewers.is_none() {
                 div().px_4().py_6().flex().justify_center().type_style(Type::Body).text_color(dim(0.7)).child("Загружаем…").into_any_element()
