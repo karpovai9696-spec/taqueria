@@ -395,6 +395,7 @@ impl MessagesView {
                     .child(
                         div()
                             .flex()
+                            .min_w_0()
                             .items_center()
                             .gap(px(4.))
                             .child(name_el)

@@ -1306,6 +1306,29 @@ impl Client {
         self.mutate(STORY_SEEN, &vars, "xdt_mark_story_reel_seen").map(drop)
     }
 
+    /// Who viewed one of your active story frames (`media_pk` = the frame's `pk`).
+    /// Instagram's web app calls `POST /api/v1/media/{media_id}/list_reel_media_viewer/` with
+    /// `include_blacklist_sample=true`, then pages with `max_id` = `next_max_id`.
+    pub fn story_viewers(&self, media_pk: &str, max_id: Option<&str>) -> Result<(Vec<UserRef>, Option<String>), String> {
+        if media_pk.is_empty() || !media_pk.bytes().all(|b| b.is_ascii_digit()) {
+            return Err("Неверный ID истории".into());
+        }
+        let mut body = String::from("include_blacklist_sample=true");
+        if let Some(m) = max_id.filter(|m| !m.is_empty()) {
+            body.push_str("&max_id=");
+            body.push_str(&url_component(m));
+        }
+        let v = self.rest_post(&format!("/api/v1/media/{media_pk}/list_reel_media_viewer/"), body)?;
+        let viewers = v["viewers"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|x| parse_user(&x["user"]).or_else(|| parse_user(x)))
+            .collect();
+        let next = v["next_max_id"].as_str().filter(|s| !s.is_empty()).map(str::to_owned);
+        Ok((viewers, next))
+    }
+
     /// A person's current note, if they have one (text, or "♫ title · artist" for a music note).
     pub fn note(&self, user_id: &str) -> Result<Option<String>, String> {
         Ok(parse_note(&self.call(NOTE, &json!({ "user_id": user_id }))?))

@@ -18,7 +18,7 @@ use mock::{Aspect, Message, MessageBody, Post, Story, Thread, User};
 use net::api::{self, Client};
 
 use crate::{
-    data::{ActivityItem, CollectionKey, CommentData, DataSource, GifItem, HighlightData, ProfileData, ProfileForm, SavedCollection, SearchHits, Suggestion},
+    data::{ActivityItem, CollectionKey, CommentData, DataSource, GifItem, HighlightData, ProfileData, ProfileForm, SavedCollection, SearchHits, StoryViewersPage, Suggestion},
     images::{image_seed, url_seed},
 };
 
@@ -51,6 +51,8 @@ fn thread_preview(
         let secs = ms / 1000;
         body = format!("{body} {}:{:02}", secs / 60, secs % 60);
     }
+    // Instagram's text snippets can contain line breaks; the chat list is one line per preview.
+    let body = body.split_whitespace().collect::<Vec<_>>().join(" ");
     if from_me && (text.is_some() || has_media) {
         format!("Ты: {body}")
     } else if is_group && !from_me && !sender.is_empty() && (text.is_some() || has_media) {
@@ -1269,6 +1271,21 @@ impl DataSource for InstagramDataSource {
         }
     }
 
+    fn story_viewers(&self, story: &Story, segment: usize, cursor: Option<&str>) -> Result<StoryViewersPage, String> {
+        if story.user != 0 {
+            return Err("Просмотры доступны только для своей истории".into());
+        }
+        let media_pk = {
+            let reg = self.reg.lock().unwrap();
+            let (_, frame) = reg.frames.get(&(story.user, segment)).ok_or("Кадр истории не загружен из Instagram")?;
+            frame.pk.clone()
+        };
+        let (users, next) = self.client.story_viewers(&media_pk, cursor)?;
+        let mut reg = self.reg.lock().unwrap();
+        let viewers = users.iter().map(|u| reg.user_ref(u)).collect();
+        Ok(StoryViewersPage { viewers, next_cursor: next })
+    }
+
     fn stories(&self) -> Vec<Story> {
         // Runs alongside feed(): make sure "you" is named before the tray registers your own reel.
         self.me();
@@ -1364,6 +1381,7 @@ mod tests {
     fn chat_list_preview_is_telegram_style() {
         // Text: own and incoming messages, plus groups.
         assert_eq!(thread_preview(Some("привет"), None, "", "вложение", false, None, true, false, ""), "Ты: привет");
+        assert_eq!(thread_preview(Some("hey,\n\n thanks 💚\nline 2"), None, "", "вложение", false, None, false, false, ""), "hey, thanks 💚 line 2");
         assert_eq!(thread_preview(Some("привет"), None, "", "вложение", false, None, false, false, "alice"), "привет");
         assert_eq!(thread_preview(Some("привет"), None, "", "вложение", false, None, false, true, "alice"), "alice: привет");
         // Attachments: readable labels instead of "sent an attachment".

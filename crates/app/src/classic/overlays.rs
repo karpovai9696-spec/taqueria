@@ -147,6 +147,14 @@ pub struct StoryViewer {
     paused: bool,
     muted: bool,
     menu: bool,
+    /// The "who viewed my story" sheet: loaded users, next page, open/loading/error state.
+    viewers: Option<Vec<u64>>,
+    viewers_next: Option<String>,
+    viewers_open: bool,
+    viewers_loading: bool,
+    viewers_err: Option<String>,
+    /// (story index, segment) the loaded viewers belong to.
+    viewers_frame: Option<(usize, usize)>,
     replying: bool,
     typing: bool,
     reply: Entity<InputState>,
@@ -199,6 +207,12 @@ impl StoryViewer {
             paused: false,
             muted: false,
             menu: false,
+            viewers: None,
+            viewers_next: None,
+            viewers_open: false,
+            viewers_loading: false,
+            viewers_err: None,
+            viewers_frame: None,
             replying: false,
             typing: false,
             reply,
@@ -289,6 +303,7 @@ impl StoryViewer {
         self.closing = true;
         self.close_at = Some(Instant::now());
         self.menu = false;
+        self.reset_viewers();
         // Fold the drag offset into the frame so the return flight starts where the card is.
         let mut b = self.shown;
         b.origin.y += gpui_kit::px(self.drag_y.value());
@@ -304,7 +319,69 @@ impl StoryViewer {
 
     fn is_paused(&self) -> bool {
         // drag.active covers press-and-hold.
-        self.paused || self.menu || self.replying || self.drag.active
+        self.paused || self.menu || self.viewers_open || self.replying || self.drag.active
+    }
+
+    fn reset_viewers(&mut self) {
+        self.viewers = None;
+        self.viewers_next = None;
+        self.viewers_open = false;
+        self.viewers_loading = false;
+        self.viewers_err = None;
+        self.viewers_frame = None;
+    }
+
+    /// Open the viewers sheet for the frame on screen and fetch its first page.
+    fn open_viewers(&mut self, cx: &mut Context<Self>) {
+        self.menu = false;
+        self.viewers_open = true;
+        self.load_viewers(false, cx);
+    }
+
+    fn load_viewers(&mut self, more: bool, cx: &mut Context<Self>) {
+        if self.viewers_loading || (!more && self.stories.get(self.index).is_none()) {
+            return;
+        }
+        let (ix, segment) = (self.index, self.segment);
+        let Some(story) = self.stories.get(ix).cloned() else { return };
+        if !more {
+            self.viewers = None;
+            self.viewers_next = None;
+            self.viewers_err = None;
+            self.viewers_frame = Some((ix, segment));
+        }
+        self.viewers_loading = true;
+        let cursor = if more { self.viewers_next.clone() } else { None };
+        let data = cx.global::<crate::classic::data::Data>().0.clone();
+        cx.spawn(async move |this, cx| {
+            let result = cx.background_spawn(async move { data.story_viewers(&story, segment, cursor.as_deref()) }).await;
+            this.update(cx, |v, cx| {
+                if v.viewers_frame != Some((ix, segment)) {
+                    return;
+                }
+                v.viewers_loading = false;
+                match result {
+                    Ok(page) => {
+                        let list = v.viewers.get_or_insert_with(Vec::new);
+                        for u in page.viewers {
+                            if !list.contains(&u) {
+                                list.push(u);
+                            }
+                        }
+                        v.viewers_next = page.next_cursor;
+                        v.viewers_err = None;
+                    }
+                    Err(e) => {
+                        eprintln!("[story] viewers: {e}");
+                        v.viewers_err = Some(e);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
     }
 
     fn go_user(&mut self, i: usize, cx: &mut Context<Self>) {
@@ -313,6 +390,7 @@ impl StoryViewer {
         self.segment = 0;
         self.progress = 0.0;
         self.menu = false;
+        self.reset_viewers();
         self.rail.animate_to(i as f32);
         cx.notify();
     }
@@ -331,6 +409,7 @@ impl StoryViewer {
             return self.close(cx);
         }
         self.progress = 0.0;
+        self.reset_viewers();
         cx.notify();
     }
 
@@ -342,6 +421,14 @@ impl StoryViewer {
     fn on_key(&mut self, e: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
         if self.replying {
             return; // typing in the reply pill
+        }
+        if self.viewers_open {
+            if e.keystroke.key == "escape" {
+                self.viewers_open = false;
+                cx.notify();
+            }
+            cx.stop_propagation();
+            return;
         }
         match e.keystroke.key.as_str() {
             "left" => self.step(-1, cx),
@@ -359,7 +446,7 @@ impl StoryViewer {
     }
 
     fn on_down(&mut self, e: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if self.closing || self.menu {
+        if self.closing || self.menu || self.viewers_open {
             return; // the page handler closes the menu
         }
         self.drag.begin(e.position);
@@ -667,7 +754,48 @@ impl Render for StoryViewer {
         let heart_key = ElementId::NamedInteger(if liked { "story-heart-on".into() } else { "story-heart-off".into() }, self.index as u64);
         let heart = crate::classic::widgets::spring_to(heart_key, if liked { 0.6 } else { 0.85 }, 1., Spring::BOUNCY, false, window, cx);
         let send_p = crate::classic::widgets::spring_to("story-send-p", 0., if self.typing { 1. } else { 0. }, Spring::SNAPPY, true, window, cx);
-        let reply_bar = div()
+        let own_story = story.user == 0;
+        let viewers_count = (self.viewers_frame == Some((self.index, self.segment))).then(|| self.viewers.as_ref().map(|v| v.len())).flatten();
+        let viewers_label = match (viewers_count, &self.viewers_next) {
+            (Some(n), Some(_)) => format!("Просмотры · {n}+"),
+            (Some(n), None) => format!("Просмотры · {n}"),
+            _ => "Просмотры".to_owned(),
+        };
+        let reply_bar = if own_story {
+            div()
+                .absolute()
+                .bottom_0()
+                .left_0()
+                .right_0()
+                .h(px(150.))
+                .px_4()
+                .pb_4()
+                .opacity(chrome)
+                .bg(linear_gradient(0., linear_color_stop(gpui_kit::hsla(0., 0., 0., 0.6), 0.), linear_color_stop(gpui_kit::transparent_black(), 1.)))
+                .flex()
+                .flex_row()
+                .items_end()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    div()
+                        .id("story-viewers-open")
+                        .h(px(44.))
+                        .px(px(18.))
+                        .rounded(px(22.))
+                        .border_1()
+                        .border_color(dim(0.6))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .cursor_pointer()
+                        .hover(|s| s.bg(dim(0.12)))
+                        .on_click(cx.listener(|this, _, _, cx| this.open_viewers(cx)))
+                        .child(icon("eye", 20., white))
+                        .child(div().type_style(Type::BodyStrong).text_color(white).child(viewers_label)),
+                )
+        } else {
+            div()
             .absolute()
             .bottom_0()
             .left_0()
@@ -745,7 +873,131 @@ impl Render for StoryViewer {
                             .child(icon(if liked { "heart-fill" } else { "heart" }, 24. * heart, if liked { t.heart } else { white })),
                     )
                     .child(div().id("story-share").cursor_pointer().child(icon("send", 24., white))),
-            );
+            )
+        };
+
+        let viewers_panel: Option<AnyElement> = self.viewers_open.then(|| {
+            let loaded = self.viewers.as_ref().map_or(0, |v| v.len());
+            let title = if loaded > 0 {
+                format!("Просмотры · {loaded}{}", if self.viewers_next.is_some() { "+" } else { "" })
+            } else {
+                "Просмотры".to_owned()
+            };
+            let body: AnyElement = if let Some(err) = &self.viewers_err {
+                div()
+                    .px_4()
+                    .py_5()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_2()
+                    .child(icon("triangle-alert", 24., dim(0.6)))
+                    .child(div().type_style(Type::Body).text_color(white).child("Не удалось загрузить просмотры"))
+                    .child(div().type_style(Type::Caption).text_color(dim(0.55)).child(err.clone()))
+                    .into_any_element()
+            } else if self.viewers_loading && self.viewers.is_none() {
+                div().px_4().py_6().flex().justify_center().type_style(Type::Body).text_color(dim(0.7)).child("Загружаем…").into_any_element()
+            } else if let Some(list) = &self.viewers {
+                if list.is_empty() {
+                    div().px_4().py_6().flex().justify_center().type_style(Type::Body).text_color(dim(0.7)).child("Пока никто не посмотрел").into_any_element()
+                } else {
+                    let rows: Vec<AnyElement> = list
+                        .iter()
+                        .map(|&uid| {
+                            let u = user(cx, uid).clone();
+                            let name = if u.name.is_empty() { u.username.clone() } else { u.name.clone() };
+                            div()
+                                .id(ElementId::NamedInteger("story-viewer-row".into(), uid))
+                                .h(px(52.))
+                                .px_3()
+                                .flex()
+                                .items_center()
+                                .gap_3()
+                                .child(user_avatar(&u, 36., window, cx))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .flex()
+                                        .flex_col()
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap_1()
+                                                .child(div().min_w_0().truncate().type_style(Type::BodyStrong).text_color(white).child(name))
+                                                .when(u.verified, |d| d.child(icon("circle-check", 14., white))),
+                                        )
+                                        .child(div().min_w_0().truncate().type_style(Type::Caption).text_color(dim(0.55)).child(format!("@{}", u.username))),
+                                )
+                                .into_any_element()
+                        })
+                        .collect();
+                    div().id("story-viewers-list").flex().flex_col().max_h(px(330.)).overflow_y_scroll().children(rows).into_any_element()
+                }
+            } else {
+                div().px_4().py_6().flex().justify_center().type_style(Type::Body).text_color(dim(0.7)).child("Загружаем…").into_any_element()
+            };
+            let more = self.viewers_next.is_some();
+            div()
+                .id("story-viewers-panel")
+                .absolute()
+                .left(px(12.))
+                .bottom(px(150.))
+                .w(px(340.))
+                .max_h(px(430.))
+                .rounded(radius::LG)
+                .bg(t.surface3)
+                .border_1()
+                .border_color(t.border_subtle)
+                .overflow_hidden()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .h(px(48.))
+                        .px_4()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .child(icon("eye", 18., white))
+                        .child(div().flex_1().type_style(Type::BodyStrong).text_color(white).child(title))
+                        .child(
+                            div()
+                                .id("story-viewers-close")
+                                .size(px(28.))
+                                .rounded(radius::FULL)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .hover(|s| s.bg(dim(0.12)))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.viewers_open = false;
+                                    cx.notify();
+                                }))
+                                .child(icon("x", 18., white)),
+                        ),
+                )
+                .child(div().h(px(1.)).bg(dim(0.1)))
+                .child(div().min_h_0().child(body))
+                .when(more, |d| {
+                    d.child(
+                        div()
+                            .id("story-viewers-more")
+                            .h(px(44.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(dim(0.08)))
+                            .on_click(cx.listener(|this, _, _, cx| this.load_viewers(true, cx)))
+                            .child(div().type_style(Type::BodyStrong).text_color(white).child(if self.viewers_loading { "Загружаем…" } else { "Показать ещё" })),
+                    )
+                })
+                .into_any_element()
+        });
 
         div()
             .id("story-viewer")
@@ -805,6 +1057,7 @@ impl Render for StoryViewer {
                     .when_some(image, |d, im| d.child(img(ImageSource::Render(im)).size_full().object_fit(gpui_kit::ObjectFit::Cover)))
                     .child(header)
                     .child(reply_bar)
+                    .when_some(viewers_panel, |d, p| d.child(p))
                     .when(menu_p > 0.01, |d| d.child(menu)),
             )
             .when(has_prev, |d| {

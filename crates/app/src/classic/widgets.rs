@@ -642,7 +642,7 @@ pub fn emoji_line(text: &str, side: f32, cx: &mut App) -> gpui_kit::AnyElement {
     for (r, key) in ui::emoji::segments(text) {
         if key.is_some() {
             if !cur.is_empty() {
-                items.push(div().flex_shrink_0().whitespace_nowrap().child(std::mem::take(&mut cur)).into_any_element());
+                items.push(div().min_w_0().overflow_hidden().truncate().whitespace_nowrap().child(std::mem::take(&mut cur)).into_any_element());
             }
             items.push(div().flex_shrink_0().child(crate::classic::emoji_picker::emoji_str_image(&text[r], side, cx)).into_any_element());
         } else {
@@ -652,7 +652,7 @@ pub fn emoji_line(text: &str, side: f32, cx: &mut App) -> gpui_kit::AnyElement {
     if !cur.is_empty() {
         items.push(div().min_w_0().truncate().child(cur).into_any_element());
     }
-    div().min_w_0().overflow_hidden().flex().flex_row().items_center().children(items).into_any_element()
+    div().min_w_0().overflow_hidden().flex().flex_row().items_center().whitespace_nowrap().children(items).into_any_element()
 }
 
 /// White check on the accent dot (share picks).

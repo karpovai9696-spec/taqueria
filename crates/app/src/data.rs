@@ -301,10 +301,21 @@ pub trait DataSource: Send + Sync + 'static {
     }
     /// Tell Instagram a story frame was viewed.
     fn mark_story_seen(&self, _story: &Story, _segment: usize) {}
+    /// Who viewed one of your active story frames. `cursor` is the previous page's `next_cursor`.
+    fn story_viewers(&self, _story: &Story, _segment: usize, _cursor: Option<&str>) -> Result<StoryViewersPage, String> {
+        Err("Просмотры доступны только для своей актуальной истории".into())
+    }
     /// The offline banner's "Reconnect": one cheap request, which clears the banner if it succeeds.
     fn reconnect(&self) {}
     /// The logged-out banner's "Log in": Instagram's own login window.
     fn log_in(&self) {}
+}
+
+/// One page of a story's viewers: registered user ids (see `Data`) and the next-page cursor.
+#[derive(Clone, Debug, Default)]
+pub struct StoryViewersPage {
+    pub viewers: Vec<u64>,
+    pub next_cursor: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
