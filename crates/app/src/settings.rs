@@ -134,6 +134,16 @@ pub fn calm_feed() -> bool {
     read()["calm_feed"].as_bool().unwrap_or(false)
 }
 
+/// Quiet reading: opening or reading a chat does not send a "seen" receipt to the other side.
+/// On by default: unread badges stay until you explicitly mark the chat read (context menu).
+pub fn quiet_reads() -> bool {
+    read()["quiet_reads"].as_bool().unwrap_or(true)
+}
+
+pub fn set_quiet_reads(on: bool) {
+    set("quiet_reads", on);
+}
+
 /// Your call devices: browser device ids for "mic", "cam", "speaker" (missing: Windows' default).
 pub fn call_devices() -> serde_json::Value {
     let d = read()["call_devices"].clone();

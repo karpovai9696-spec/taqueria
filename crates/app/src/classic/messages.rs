@@ -877,7 +877,10 @@ impl MessagesView {
         }
         crate::classic::media::stop(cx);
         let Some(thread) = self.threads.as_ref().and_then(|t| t.iter().find(|t| t.id == id)).cloned() else { return };
-        if let Some(t) = self.threads.as_mut().and_then(|t| t.iter_mut().find(|t| t.id == id)) {
+        // Quiet reading: keep the badge until the user explicitly marks the chat read.
+        if !crate::settings::quiet_reads()
+            && let Some(t) = self.threads.as_mut().and_then(|t| t.iter_mut().find(|t| t.id == id))
+        {
             t.unread = false;
             t.unread_count = 0;
         }
@@ -925,13 +928,14 @@ impl MessagesView {
         }
         let data = cx.global::<Data>().0.clone();
         let (was_unread, read_at) = (thread.unread, thread.read_at);
+        let mark_read = was_unread && !crate::settings::quiet_reads();
         cx.spawn_in(window, async move |this, cx| {
             let ((messages, older), err) = cx
                 .background_spawn(async move {
                     net::health::track(|| {
                         let m = data.messages_page(&thread);
                         // Live needs the newest message id, known only once messages have loaded.
-                        if thread.unread {
+                        if mark_read {
                             data.mark_thread_read(&thread);
                         }
                         m
@@ -1092,8 +1096,8 @@ impl MessagesView {
                 }
             }
         }
-        // The open thread counts as read only while you can actually see it.
-        if let Some(t) = on_screen.and_then(|id| threads.iter_mut().find(|t| t.id == id)) {
+        // The open thread counts as read only while you can actually see it, and never in quiet mode.
+        if let Some(t) = on_screen.filter(|_| !crate::settings::quiet_reads()).and_then(|id| threads.iter_mut().find(|t| t.id == id)) {
             if t.unread {
                 let (data, th) = (cx.global::<Data>().0.clone(), t.clone());
                 cx.background_spawn(async move { data.mark_thread_read(&th) }).detach();
@@ -1163,7 +1167,7 @@ impl MessagesView {
         // Read receipts: a new message from them while you're looking at the chat is read.
         let newest_theirs = server.iter().filter(|m| !m.from_me).map(|m| m.id).last();
         let had = |mid: u64| p.messages.iter().any(|m| m.id == mid);
-        if watching && newest_theirs.is_some_and(|mid| !had(mid)) {
+        if watching && !crate::settings::quiet_reads() && newest_theirs.is_some_and(|mid| !had(mid)) {
             let (data, th) = (cx.global::<Data>().0.clone(), p.thread.clone());
             cx.background_spawn(async move { data.mark_thread_read(&th) }).detach();
         }
@@ -1696,6 +1700,32 @@ impl MessagesView {
         })
         .detach();
         cx.notify();
+    }
+
+    /// Explicitly send the read receipt now, even when quiet reading is on.
+    pub(crate) fn mark_thread_read_now(&mut self, id: u64, cx: &mut Context<Self>) {
+        let Some(thread) = self.threads.as_ref().and_then(|t| t.iter().find(|t| t.id == id)).cloned() else { return };
+        if let Some(t) = self.threads.as_mut().and_then(|t| t.iter_mut().find(|t| t.id == id)) {
+            t.unread = false;
+            t.unread_count = 0;
+        }
+        if let Some(p) = self.pane.as_mut().filter(|p| p.thread.id == id) {
+            p.thread.unread = false;
+            p.thread.unread_count = 0;
+        }
+        let data = cx.global::<Data>().0.clone();
+        cx.background_spawn(async move { data.mark_thread_read(&thread) }).detach();
+        cx.notify();
+    }
+
+    /// Turn quiet reading on or off (persisted in settings).
+    pub(crate) fn toggle_quiet(&mut self, cx: &mut Context<Self>) {
+        crate::settings::set_quiet_reads(!crate::settings::quiet_reads());
+        cx.notify();
+    }
+
+    fn toggle_quiet_from_menu(&mut self, _id: u64, cx: &mut Context<Self>) {
+        self.toggle_quiet(cx);
     }
 
     /// Pin / unpin a chat (pinned ones sit on top).
@@ -2940,7 +2970,6 @@ impl MessagesView {
         let (snippet, stamp) = match active {
             _ if typing => ("Печатает…".to_string(), false),
             Some(a) if !thread.unread => (active_label(a), false),
-            _ if thread.unread_count > 1 => (format!("Новых сообщений: {}", thread.unread_count), true),
             _ => (thread.preview.clone(), true),
         };
         let pinned = thread.pinned;
@@ -2963,11 +2992,15 @@ impl MessagesView {
                     let me = me.clone();
                     move |cx: &mut gpui_kit::App| drop(me.update(cx, |this, cx| f(this, id, cx)))
                 };
-                let items = vec![
+                let mut items = vec![crate::classic::ctxmenu::item("Тихий просмотр", act(Self::toggle_quiet_from_menu)).checked(crate::settings::quiet_reads())];
+                if thread.unread {
+                    items.push(crate::classic::ctxmenu::item("Отметить прочитанным", act(Self::mark_thread_read_now)));
+                }
+                items.extend([
                     crate::classic::ctxmenu::item(if pinned { "Открепить" } else { "Закрепить" }, act(Self::toggle_pin)),
                     crate::classic::ctxmenu::item(if muted { "Включить звук" } else { "Отключить звук" }, act(Self::toggle_mute)),
                     crate::classic::ctxmenu::item("Удалить чат", act(Self::delete_chat)).danger(),
-                ];
+                ]);
                 crate::classic::shell::context_menu(cx, e.position, items);
             }))
             .child(

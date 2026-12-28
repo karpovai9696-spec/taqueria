@@ -22,6 +22,52 @@ use crate::{
     images::{image_seed, url_seed},
 };
 
+/// A message snippet for the chat list, Telegram-style: text is shown as is; attachments get a
+/// readable kind ("Фото", "Видео", "Голосовое сообщение 0:12") instead of Instagram's generic
+/// "sent an attachment"; your own messages are prefixed with "Ты:", group messages with the sender.
+fn thread_preview(
+    text: Option<&str>,
+    admin: Option<&str>,
+    snippet: &str,
+    kind: &str,
+    has_media: bool,
+    audio_ms: Option<u64>,
+    from_me: bool,
+    is_group: bool,
+    sender: &str,
+) -> String {
+    let mut body = if let Some(t) = text {
+        t.to_owned()
+    } else if let Some(a) = admin {
+        a.to_owned()
+    } else if has_media {
+        capitalize_first(kind)
+    } else if !snippet.is_empty() {
+        snippet.to_owned()
+    } else {
+        capitalize_first(kind)
+    };
+    if has_media && let Some(ms) = audio_ms.filter(|&ms| ms > 0) {
+        let secs = ms / 1000;
+        body = format!("{body} {}:{:02}", secs / 60, secs % 60);
+    }
+    if from_me && (text.is_some() || has_media) {
+        format!("Ты: {body}")
+    } else if is_group && !from_me && !sender.is_empty() && (text.is_some() || has_media) {
+        format!("{sender}: {body}")
+    } else {
+        body
+    }
+}
+
+fn capitalize_first(s: &str) -> String {
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => String::new(),
+    }
+}
+
 /// Instagram ids of one inbox thread.
 #[derive(Clone, Default)]
 struct ThreadIds {
@@ -211,21 +257,8 @@ impl InstagramDataSource {
             preview: match (&t.reaction_preview, &t.last_message) {
                 (Some(r), _) => r.clone(),
                 (None, Some(m)) => {
-                    // Instagram's own snippet when it sends one, else worded by kind like its rows.
-                    let what = || match () {
-                        _ if last_from_me => format!("Ты отправил: {}", api::sent_what(m)),
-                        _ if t.is_group && !m.sender_username.is_empty() => format!("{} отправил: {}", m.sender_username, api::sent_what(m)),
-                        _ => format!("Отправлено: {}", api::sent_what(m)),
-                    };
-                    let text = m.text.clone().or_else(|| m.admin.clone()).unwrap_or_else(|| if m.snippet.is_empty() { what() } else { m.snippet.clone() });
-                    // Like Instagram: "You: hi", and in groups "name: hi".
-                    if last_from_me && m.text.is_some() {
-                        format!("Ты: {text}")
-                    } else if t.is_group && m.text.is_some() && !m.sender_username.is_empty() {
-                        format!("{}: {text}", m.sender_username)
-                    } else {
-                        text
-                    }
+                    let has_media = m.text.is_none() && m.admin.is_none() && (m.view_once.is_some() || m.audio_ms.is_some() || m.share.is_some() || m.media.is_some() || m.sticker);
+                    thread_preview(m.text.as_deref(), m.admin.as_deref(), &m.snippet, api::sent_what(m), has_media, m.audio_ms, last_from_me, t.is_group, &m.sender_username)
                 }
                 (None, None) => String::new(),
             },
@@ -1325,6 +1358,21 @@ mod tests {
         let b = r.user("bob", "", "");
         assert_eq!((a, b, r.user("alice", "", "")), (0, 1, 0));
         assert_eq!(r.users[1].name, "bob");
+    }
+
+    #[test]
+    fn chat_list_preview_is_telegram_style() {
+        // Text: own and incoming messages, plus groups.
+        assert_eq!(thread_preview(Some("привет"), None, "", "вложение", false, None, true, false, ""), "Ты: привет");
+        assert_eq!(thread_preview(Some("привет"), None, "", "вложение", false, None, false, false, "alice"), "привет");
+        assert_eq!(thread_preview(Some("привет"), None, "", "вложение", false, None, false, true, "alice"), "alice: привет");
+        // Attachments: readable labels instead of "sent an attachment".
+        assert_eq!(thread_preview(None, None, "Alice отправила вложение.", "фото", true, None, false, false, "alice"), "Фото");
+        assert_eq!(thread_preview(None, None, "Ты отправил вложение.", "видео", true, None, true, false, ""), "Ты: Видео");
+        assert_eq!(thread_preview(None, None, "alice отправил вложение.", "фото", true, None, false, true, "alice"), "alice: Фото");
+        // Voice gets its kind and duration; unknown attachments keep Instagram's snippet.
+        assert_eq!(thread_preview(None, None, "вложение", "голосовое сообщение", true, Some(72_000), false, false, "alice"), "Голосовое сообщение 1:12");
+        assert_eq!(thread_preview(None, None, "Пропущенный звонок", "вложение", false, None, false, false, "alice"), "Пропущенный звонок");
     }
 }
 

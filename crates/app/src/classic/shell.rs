@@ -2110,6 +2110,13 @@ impl AppView {
             )
             .child(div().type_style(Type::Micro).text_color(t.text_tertiary).mt_4().child("ПРИЛОЖЕНИЕ"))
             .child({
+                let on = crate::classic::settings::quiet_reads();
+                row("set-quiet", "Тихий просмотр сообщений", if on { "Вкл.: открытые чаты не отмечаются «Прочитано» у собеседника. Счётчики непрочитанных остаются; отметить прочитанным можно в меню чата." } else { "Выкл.: открытые чаты отмечаются прочитанными у собеседника" }).on_click(cx.listener(move |_, _, _, cx| {
+                    crate::classic::settings::set_quiet_reads(!on);
+                    cx.notify();
+                }))
+            })
+            .child({
                 let on = crate::classic::settings::tray();
                 row("set-tray", "Работать в трее после закрытия", if on { "Вкл.: закрытие прячет taqueria, уведомления продолжают приходить" } else { "Выкл.: закрытие выходит из taqueria" }).on_click(cx.listener(move |_, _, _, cx| {
                     crate::classic::settings::set("tray", !on);

@@ -31,6 +31,9 @@ jobs:
       - name: build the app (Russian localization)
         run: cargo build --release --locked -p app
 
+      - name: unit tests (chat list preview, quiet reading)
+        run: cargo test --release --locked -p app
+
       - name: build the installer
         run: cargo build --release --locked -p setup
 

@@ -207,6 +207,17 @@ impl MessagesView {
                             .on_click(|_, _, cx| crate::classic::shell::open_accounts(cx)),
                     )
                     .child(div().flex_1())
+                    .child(
+                        IconButton::new("quiet-reads", if crate::settings::quiet_reads() { "eye-off" } else { "eye" })
+                            .size(32.)
+                            .on_surface(i.window)
+                            .tooltip(if crate::settings::quiet_reads() {
+                                "Тихий просмотр: «Прочитано» не отправляется. Нажми, чтобы включить обычный режим"
+                            } else {
+                                "Обычный режим: открытые чаты отмечаются прочитанными. Нажми, чтобы включить тихий просмотр"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_quiet(cx))),
+                    )
                     .child(IconButton::new("compose", "square-pen").size(32.).on_surface(i.window).tooltip("Новое сообщение").on_click(cx.listener(|this, _, w, cx| this.open_new_message(w, cx)))),
             )
             .child(field)
@@ -308,7 +319,6 @@ impl MessagesView {
         let preview: AnyElement = match active {
             _ if typing => div().flex().items_center().gap(px(6.)).text_color(i.accent).child("Печатает…").child(typing_dots(i.accent, window, cx)).into_any_element(),
             Some(a) if !thread.unread => div().child(active_label(a)).into_any_element(),
-            _ if thread.unread_count > 1 => div().child(format!("Новых сообщений: {}", thread.unread_count)).into_any_element(),
             _ => crate::classic::widgets::emoji_line(&thread.preview, 14., cx).into_any_element(),
         };
         let badge: Option<AnyElement> = match (thread.unread, thread.unread_count) {
@@ -360,11 +370,15 @@ impl MessagesView {
                     let me = me.clone();
                     move |cx: &mut gpui_kit::App| drop(me.update(cx, |this, cx| f(this, id, cx)))
                 };
-                let items = vec![
+                let mut items = vec![crate::classic::ctxmenu::item("Тихий просмотр", act(Self::toggle_quiet_from_menu)).checked(crate::settings::quiet_reads())];
+                if thread.unread {
+                    items.push(crate::classic::ctxmenu::item("Отметить прочитанным", act(Self::mark_thread_read_now)));
+                }
+                items.extend([
                     crate::classic::ctxmenu::item(if pinned { "Открепить" } else { "Закрепить" }, act(Self::toggle_pin)),
                     crate::classic::ctxmenu::item(if muted { "Включить звук" } else { "Отключить звук" }, act(Self::toggle_mute)),
                     crate::classic::ctxmenu::item("Удалить чат", act(Self::delete_chat)).danger(),
-                ];
+                ]);
                 crate::classic::shell::context_menu(cx, e.position, items);
             }))
             .on_click(cx.listener(move |this, _, window, cx| this.open_thread(id, window, cx)))

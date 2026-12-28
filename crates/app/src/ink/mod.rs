@@ -446,6 +446,23 @@ impl Shell {
                 }))
             })
             .child(div().flex_1().min_w_0().pl(px(if pane.is_some() { 2. } else { 8. })).truncate().ink(T::Lg).text_color(i.text).child(pane.clone().unwrap_or_else(|| "Сообщения".into())))
+            .child(
+                IconButton::new("dock-quiet", if crate::settings::quiet_reads() { "eye-off" } else { "eye" })
+                    .size(32.)
+                    .on_surface(i.overlay)
+                    .tooltip(if crate::settings::quiet_reads() {
+                        "Тихий просмотр: «Прочитано» не отправляется. Нажми, чтобы включить обычный режим"
+                    } else {
+                        "Обычный режим: открытые чаты отмечаются прочитанными. Нажми, чтобы включить тихий просмотр"
+                    })
+                    .on_click({
+                        let m = m.clone();
+                        cx.listener(move |_, _, _, cx| {
+                            m.update(cx, |m, cx| m.toggle_quiet(cx));
+                            cx.notify();
+                        })
+                    }),
+            )
             .child(IconButton::new("dock-expand", "maximize-2").size(32.).on_surface(i.overlay).tooltip("Открыть в сообщениях").on_click(cx.listener(|this, _, w, cx| {
                 this.dock_open = false;
                 this.dock_p.snap(0.);

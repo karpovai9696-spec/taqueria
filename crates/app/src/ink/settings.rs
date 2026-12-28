@@ -133,6 +133,14 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
             vec![
                 card(vec![
                     row(
+                        "Тихий просмотр сообщений",
+                        "Открытые чаты не отправляют собеседнику отметку «Прочитано». Счётчики непрочитанных остаются; отметить прочитанным можно в меню чата (правый клик).",
+                        switch("set-quiet", crate::classic::settings::quiet_reads(), |on, _, cx| {
+                            crate::classic::settings::set_quiet_reads(on);
+                            cx.refresh_windows();
+                        }, window, cx),
+                    ),
+                    row(
                         "Работать в трее после закрытия",
                         "Закрытие прячет taqueria; сообщения и звонки продолжат приходить.",
                         switch("set-tray", crate::classic::settings::tray(), |on, _, cx| {

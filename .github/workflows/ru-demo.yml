@@ -1,0 +1,34 @@
+name: ru-demo
+
+# Demo-mode build for UI checks: made-up chats, no account, no network.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: windows sdk rc.exe is there
+        run: ls "/c/Program Files (x86)/Windows Kits/10/bin/"*/x64/rc.exe
+
+      - name: rust from rust-toolchain.toml
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: build the app with demo data
+        run: cargo build --release --locked -p app --features demo
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: taqueria-demo
+          path: target/release/taqueria.exe
+          if-no-files-found: error
