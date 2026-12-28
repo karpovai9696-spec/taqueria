@@ -18,7 +18,7 @@ use gpui_kit::{
 use mock::MessageBody;
 use motion::{Ease, Tween, ms};
 use ui::{
-    ink::{Button, IconButton, InkText, T, count_pill, feel, glyph, ink, radius, ripple, shadow_md, typing_dots},
+    ink::{Button, IconButton, InkText, T, count_pill, count_pill_label, feel, glyph, ink, radius, ripple, shadow_md, typing_dots},
     px,
 };
 
@@ -322,6 +322,8 @@ impl MessagesView {
             _ => crate::classic::widgets::emoji_line(&thread.preview, 14., cx).into_any_element(),
         };
         let badge: Option<AnyElement> = match (thread.unread, thread.unread_count) {
+            // The inbox returns the last 5 messages, so 5 unread is Instagram's "4+".
+            (true, n) if n >= 5 => Some(count_pill_label("4+", muted)),
             (true, n) if n > 0 => Some(count_pill(n, muted)),
             (true, _) => Some(div().size(px(9.)).rounded(px(radius::FULL)).bg(if muted { i.wash3 } else { i.accent }).into_any_element()),
             _ => None,

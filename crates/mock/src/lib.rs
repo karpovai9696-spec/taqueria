@@ -168,13 +168,18 @@ fn local(at: i64) -> i64 {
 
 /// "4 мин", "3 ч", "2 д" style relative time.
 pub fn relative_time(at: i64) -> String {
-    let d = (now() - at).max(0);
+    relative_time_from(now(), at)
+}
+
+fn relative_time_from(now: i64, at: i64) -> String {
+    let d = (now - at).max(0);
     match d {
         0..60 => "сейчас".into(),
         60..3600 => format!("{} мин", d / 60),
         3600..86_400 => format!("{} ч", d / 3600),
         86_400..604_800 => format!("{} д", d / 86_400),
-        _ => format!("{} нед", d / 604_800),
+        // Weeks round to the nearest one: 12.8 days reads "2 нед" like Instagram's app.
+        _ => format!("{} нед", (d + 302_400) / 604_800),
     }
 }
 
@@ -273,5 +278,18 @@ mod tests {
         assert_eq!(time_break_label(NOW - 365 * 86_400 - 12 * 3600), "01.12.2025, 00:00");
         assert_eq!(compact_count(1234), "1\u{00A0}234");
         assert_eq!(compact_count(48_210), "48,2 тыс.");
+    }
+
+    #[test]
+    fn relative_time_ages_and_weeks() {
+        let now = 1_800_000_000;
+        assert_eq!(relative_time_from(now, now + 30), "сейчас");
+        assert_eq!(relative_time_from(now, now - 59), "сейчас");
+        assert_eq!(relative_time_from(now, now - 60), "1 мин");
+        assert_eq!(relative_time_from(now, now - 3_700), "1 ч");
+        assert_eq!(relative_time_from(now, now - 90_000), "1 д");
+        assert_eq!(relative_time_from(now, now - 8 * 86_400), "1 нед");
+        assert_eq!(relative_time_from(now, now - 12 * 86_400 - 18 * 3600), "2 нед");
+        assert_eq!(relative_time_from(now, now - 21 * 86_400), "3 нед");
     }
 }

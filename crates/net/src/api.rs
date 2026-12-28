@@ -213,6 +213,9 @@ pub struct InboxThread {
     pub user_ids: Vec<String>,
     pub last_activity_ms: i64,
     pub unread: bool,
+    /// How many incoming messages are newer than your read watermark (capped by what the
+    /// inbox query returns, currently 5: 5 means "4+" like Instagram's own list).
+    pub unread_count: u32,
     pub muted: bool,
     /// Your own messaging id in this thread; messages with this `sender_fbid` are yours.
     pub viewer_fbid: String,
@@ -2030,6 +2033,15 @@ pub fn parse_mailbox(root: &Value) -> Page<InboxThread> {
             // someone else newer than your own read watermark. No receipt of yours = treat as read.
             let my_wm = receipts.iter().find(|r| s(&r["participant_fbid"]) == me).and_then(|r| num(&r["watermark_timestamp_ms"]));
             let unseen = matches!((&last_message, my_wm), (Some(m), Some(wm)) if m.sender_fbid != me && m.timestamp_ms > wm);
+            // The inbox carries the last messages of every chat; count the incoming ones newer
+            // than our read watermark. No receipt = treat as read (same rule as `unseen`).
+            let unread_count = if unseen {
+                let wm = my_wm.unwrap_or(0);
+                let n = msgs.iter().filter(|m| !m.log && m.sender_fbid != me && m.timestamp_ms > wm).count() as u32;
+                n.max(1)
+            } else {
+                0
+            };
             // Nicknames name people by messaging id (`eimu_id`), the users' `interop_messaging_user_fbid`.
             let nickname_of = |fbid: &str| t["nicknames"].as_array().into_iter().flatten().find(|n| s(&n["eimu_id"]) == fbid).map(|n| s(&n["nickname"])).unwrap_or_default();
             Some(InboxThread {
@@ -2041,6 +2053,7 @@ pub fn parse_mailbox(root: &Value) -> Page<InboxThread> {
                 user_ids: t["users"].as_array().into_iter().flatten().map(|u| s(&u["id"])).collect(),
                 last_activity_ms: t["last_activity_timestamp_ms"].as_str().and_then(|x| x.parse().ok()).or(t["last_activity_timestamp_ms"].as_i64()).unwrap_or(0),
                 unread: unseen || t["marked_as_unread"].as_bool().unwrap_or(false),
+                unread_count,
                 muted: t["is_muted"].as_bool().unwrap_or(false),
                 viewer_fbid: s(&t["viewer"]["interop_messaging_user_fbid"]),
                 last_message,
@@ -2431,11 +2444,32 @@ mod tests {
             "edges":[{"node":{"id":"fb1","as_ig_direct_thread":{"thread_key":"k1","thread_title":"T","users":[{"username":"a"}],"last_activity_timestamp_ms":"1700","marked_as_unread":true,"is_muted":false,"viewer":{"interop_messaging_user_fbid":"v9"}}}}],
             "page_info":{"has_next_page":false,"end_cursor":"z"}}}}});
         let p = parse_inbox(&inbox);
-        assert_eq!(p.items[0], InboxThread { id: "fb1".into(), thread_key: "k1".into(), title: "T".into(), usernames: vec!["a".into()], avatar_urls: vec![String::new()], user_ids: vec![String::new()], last_activity_ms: 1700, unread: true, muted: false, viewer_fbid: "v9".into(), last_message: None, reaction_preview: None, is_group: false, pinned: false, viewer_read_ms: 0, seen_by_others_ms: 0, image_url: String::new(), nicknames: vec![String::new()], viewer_nickname: String::new(), user_fbids: vec![String::new()], thread_id: String::new() });
+        assert_eq!(p.items[0], InboxThread { id: "fb1".into(), thread_key: "k1".into(), title: "T".into(), usernames: vec!["a".into()], avatar_urls: vec![String::new()], user_ids: vec![String::new()], last_activity_ms: 1700, unread: true, unread_count: 0, muted: false, viewer_fbid: "v9".into(), last_message: None, reaction_preview: None, is_group: false, pinned: false, viewer_read_ms: 0, seen_by_others_ms: 0, image_url: String::new(), nicknames: vec![String::new()], viewer_nickname: String::new(), user_fbids: vec![String::new()], thread_id: String::new() });
         // `has_next_page: false` isn't trusted (older chats load anyway): the cursor is kept.
         assert_eq!(p.next_cursor.as_deref(), Some("z"));
         let msgs = json!({"data":{"x":{"slide_messages":{"edges":[{"node":{"message_id":"m1","sender_fbid":"s","text_body":"yo","timestamp_ms":"9"}}]}}}});
         assert_eq!(parse_messages(&msgs), vec![DirectMessage { id: "m1".into(), sender_fbid: "s".into(), text: Some("yo".into()), timestamp_ms: 9, ..Default::default() }]);
+    }
+
+    #[test]
+    fn inbox_counts_only_unread_incoming_messages() {
+        let inbox = json!({"data":{"get_slide_mailbox_for_iris_subscription":{"threads_by_folder":{
+            "edges":[{"node":{"id":"fb1","as_ig_direct_thread":{
+                "thread_key":"k1","thread_title":"T","users":[{"username":"a"}],"last_activity_timestamp_ms":"300",
+                "viewer":{"interop_messaging_user_fbid":"me"},
+                "slide_read_receipts":[{"participant_fbid":"me","watermark_timestamp_ms":"100"}],
+                "slide_messages":{"edges":[
+                    {"node":{"message_id":"m1","sender_fbid":"other","timestamp_ms":"90","text_body":"old"}},
+                    {"node":{"message_id":"m2","sender_fbid":"other","timestamp_ms":"110","text_body":"new1"}},
+                    {"node":{"message_id":"m3","sender_fbid":"me","timestamp_ms":"120","text_body":"mine"}},
+                    {"node":{"message_id":"m4","sender_fbid":"other","timestamp_ms":"130","text_body":"new2"}},
+                    {"node":{"message_id":"m5","sender_fbid":"other","timestamp_ms":"140","text_body":"new3"}}
+                ]}
+            }}}],
+            "page_info":{"has_next_page":false,"end_cursor":""}}}}});
+        let p = parse_inbox(&inbox);
+        assert!(p.items[0].unread);
+        assert_eq!(p.items[0].unread_count, 3);
     }
 
     #[test]

@@ -974,6 +974,10 @@ impl AppView {
         self._health = Some(cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+                // Keep relative timestamps ("5 мин", "2 ч") moving while the app stays open.
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(mock::now(), |d| d.as_secs() as i64);
+                let minute_changed = now / 60 != mock::now() / 60;
+                mock::set_now(now);
                 let ok = this.update(cx, |v, cx| {
                     // Taskbar badge: only a change does any work.
                     net::taskbar::set_badge(v.messages.read(cx).unread_threads());
@@ -986,6 +990,10 @@ impl AppView {
                     // The sign-in step moves on by itself once Instagram's login lands.
                     if h != v.health || v.onboard == Some(1) {
                         v.health = h;
+                        cx.notify();
+                    }
+                    if minute_changed {
+                        v.messages.update(cx, |_, cx| cx.notify());
                         cx.notify();
                     }
                 });

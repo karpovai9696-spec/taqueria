@@ -267,7 +267,7 @@ impl InstagramDataSource {
             message_count: 0,
             muted: t.muted,
             active_ago: None,
-            unread_count: t.unread as u32,
+            unread_count: t.unread_count,
             note: None,
             note_audio: None,
             pinned: t.pinned,

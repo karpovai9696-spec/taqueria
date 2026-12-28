@@ -870,6 +870,14 @@ impl MessagesView {
         }
     }
 
+    /// Opening the dock should show today's inbox at once, not wait for the next background poll.
+    pub(crate) fn refresh_live(&mut self, cx: &mut Context<Self>) {
+        if let Some(l) = &self.live {
+            l.watch.poke();
+        }
+        cx.notify();
+    }
+
     pub fn open_thread(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         crate::classic::presence::stop_typing(cx);
         if self.pane.as_ref().is_some_and(|p| p.thread.id == id) {

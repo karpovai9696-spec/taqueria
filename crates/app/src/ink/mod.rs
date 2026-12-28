@@ -361,6 +361,9 @@ impl Shell {
     fn set_dock(&mut self, open: bool, cx: &mut Context<Self>) {
         self.dock_open = open;
         if open {
+            if let Some(m) = self.classic.as_ref().map(|c| c.read(cx).messages()) {
+                m.update(cx, |m, cx| m.refresh_live(cx));
+            }
             self.dock_p.animate_to(1., ms(260), Ease::PANEL);
         } else {
             self.dock_p.animate_to(0., ms(200), Ease::Out(3));

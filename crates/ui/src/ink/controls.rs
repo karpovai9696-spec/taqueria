@@ -522,8 +522,14 @@ fn mix(a: Hsla, b: Hsla, t: f32) -> Hsla {
 
 /// Unread count pill (h 19, xs bold): accent with its ink, or muted.
 pub fn count_pill(n: u32, muted: bool) -> AnyElement {
-    let i = ink();
     let label = if n > 99 { "99+".to_owned() } else { n.to_string() };
+    count_pill_label(label, muted)
+}
+
+/// The same pill with an explicit label ("4+" when Instagram's inbox only gives the last 5 unread).
+pub fn count_pill_label(label: impl Into<SharedString>, muted: bool) -> AnyElement {
+    let i = ink();
+    let label = label.into();
     div()
         .h(px(19.))
         .min_w(px(19.))
