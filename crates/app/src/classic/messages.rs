@@ -1724,7 +1724,7 @@ impl MessagesView {
         cx.notify();
     }
 
-    fn toggle_quiet_from_menu(&mut self, _id: u64, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_quiet_from_menu(&mut self, _id: u64, cx: &mut Context<Self>) {
         self.toggle_quiet(cx);
     }
 
