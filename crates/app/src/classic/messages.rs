@@ -878,6 +878,16 @@ impl MessagesView {
         cx.notify();
     }
 
+    /// Settings → General → "Проверить": show a Windows toast through the new-message channel.
+    pub(crate) fn test_windows_toast(&mut self, cx: &mut Context<Self>) {
+        if let Some(l) = &self.live {
+            l.toasts.show_plain("taqueria-test", "Taqueria", "Проверка уведомления: новые сообщения будут приходить сюда.", None);
+        } else {
+            crate::classic::shell::toast(cx, "Уведомления Windows", "Тест доступен только в live-режиме.", 2);
+        }
+        cx.notify();
+    }
+
     pub fn open_thread(&mut self, id: u64, window: &mut Window, cx: &mut Context<Self>) {
         crate::classic::presence::stop_typing(cx);
         if self.pane.as_ref().is_some_and(|p| p.thread.id == id) {

@@ -130,6 +130,7 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
         Section::General => {
             let dir = crate::classic::settings::cache_dir();
             let custom = dir != crate::classic::settings::default_cache_dir();
+            let test_app = cx.entity();
             vec![
                 card(vec![
                     row(
@@ -139,6 +140,13 @@ pub(crate) fn page(app: &AppView, window: &mut Window, cx: &mut Context<AppView>
                             crate::classic::settings::set_quiet_reads(on);
                             cx.refresh_windows();
                         }, window, cx),
+                    ),
+                    row(
+                        "Уведомления Windows",
+                        "Проверить, что Windows показывает уведомления taqueria. Новые сообщения приходят, когда окно свёрнуто или не в фокусе.",
+                        Button::new("test-windows-toast", "Проверить").on_click(move |_, _, cx| {
+                            test_app.update(cx, |app, cx| app.test_windows_toast(cx));
+                        }),
                     ),
                     row(
                         "Работать в трее после закрытия",

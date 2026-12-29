@@ -1009,6 +1009,11 @@ impl AppView {
         }));
     }
 
+    /// Settings → test Windows notification through the same channel as new-message toasts.
+    pub(crate) fn test_windows_toast(&mut self, cx: &mut Context<Self>) {
+        self.messages.update(cx, |m, cx| m.test_windows_toast(cx));
+    }
+
     /// Slim bar under the title bar: "You're offline" + Reconnect, or "You've been logged out" + Log in.
     fn status_banner(&self, h: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         if h <= 0.001 {
@@ -2129,6 +2134,11 @@ impl AppView {
                     cx.notify();
                 }))
             })
+            .child(
+                row("set-test-toast", "Уведомления Windows", "Проверить: показать тестовое уведомление от taqueria. Новые сообщения приходят, когда окно свёрнуто или не в фокусе.").on_click(cx.listener(|this, _, _, cx| {
+                    this.messages.update(cx, |m, cx| m.test_windows_toast(cx));
+                })),
+            )
             .child({
                 let on = crate::classic::settings::tray();
                 row("set-tray", "Работать в трее после закрытия", if on { "Вкл.: закрытие прячет taqueria, уведомления продолжают приходить" } else { "Выкл.: закрытие выходит из taqueria" }).on_click(cx.listener(move |_, _, _, cx| {
